@@ -14,6 +14,157 @@ export type Database = {
   }
   public: {
     Tables: {
+      avaliacao_medidas: {
+        Row: {
+          alerta: string | null
+          avaliacao_id: string
+          escala: string | null
+          faixa_max: number | null
+          faixa_min: number | null
+          metrica: string
+          origem_valor: string
+          unidade: string
+          valor: number
+        }
+        Insert: {
+          alerta?: string | null
+          avaliacao_id: string
+          escala?: string | null
+          faixa_max?: number | null
+          faixa_min?: number | null
+          metrica: string
+          origem_valor: string
+          unidade: string
+          valor: number
+        }
+        Update: {
+          alerta?: string | null
+          avaliacao_id?: string
+          escala?: string | null
+          faixa_max?: number | null
+          faixa_min?: number | null
+          metrica?: string
+          origem_valor?: string
+          unidade?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "avaliacao_medidas_avaliacao_id_fkey"
+            columns: ["avaliacao_id"]
+            isOneToOne: false
+            referencedRelation: "avaliacoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avaliacao_medidas_metrica_fkey"
+            columns: ["metrica"]
+            isOneToOne: false
+            referencedRelation: "avaliacao_metricas"
+            referencedColumns: ["metrica"]
+          },
+        ]
+      }
+      avaliacao_metricas: {
+        Row: {
+          max_plausivel: number
+          metrica: string
+          min_plausivel: number
+          ordem: number
+          unidade: string
+          unidades_aceitas: string[]
+        }
+        Insert: {
+          max_plausivel: number
+          metrica: string
+          min_plausivel: number
+          ordem: number
+          unidade: string
+          unidades_aceitas: string[]
+        }
+        Update: {
+          max_plausivel?: number
+          metrica?: string
+          min_plausivel?: number
+          ordem?: number
+          unidade?: string
+          unidades_aceitas?: string[]
+        }
+        Relationships: []
+      }
+      avaliacoes: {
+        Row: {
+          altura_exame_cm: number | null
+          aluno_id: string
+          aparelho: string | null
+          confirmado_em: string | null
+          criado_em: string
+          data_exame: string | null
+          id: string
+          origem: string
+          status: string
+        }
+        Insert: {
+          altura_exame_cm?: number | null
+          aluno_id: string
+          aparelho?: string | null
+          confirmado_em?: string | null
+          criado_em?: string
+          data_exame?: string | null
+          id?: string
+          origem: string
+          status?: string
+        }
+        Update: {
+          altura_exame_cm?: number | null
+          aluno_id?: string
+          aparelho?: string | null
+          confirmado_em?: string | null
+          criado_em?: string
+          data_exame?: string | null
+          id?: string
+          origem?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "avaliacoes_aluno_id_fkey"
+            columns: ["aluno_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      avaliacoes_uso: {
+        Row: {
+          aluno_id: string
+          mes: string
+          qtd: number
+          rascunhos: number
+        }
+        Insert: {
+          aluno_id: string
+          mes: string
+          qtd?: number
+          rascunhos?: number
+        }
+        Update: {
+          aluno_id?: string
+          mes?: string
+          qtd?: number
+          rascunhos?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "avaliacoes_uso_aluno_id_fkey"
+            columns: ["aluno_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       completions: {
         Row: {
           client_action_id: string
@@ -909,6 +1060,28 @@ export type Database = {
       }
       cancel_training_request: { Args: never; Returns: undefined }
       claim_invite_email: { Args: { p_token: string }; Returns: Json }
+      comparar_avaliacoes: {
+        Args: { p_atual: string; p_base: string }
+        Returns: {
+          aparelhos_diferentes: boolean
+          metrica: string
+          ordem: number
+          unidade: string
+          valor_atual: number
+          valor_base: number
+          variacao: number
+        }[]
+      }
+      confirmar_avaliacao: {
+        Args: {
+          p_aparelho: string
+          p_avaliacao_id: string
+          p_data_exame: string
+          p_medidas: Json
+        }
+        Returns: undefined
+      }
+      cota_leitura_avaliacoes: { Args: never; Returns: Json }
       create_exercise: {
         Args: {
           p_load_mode?: string
@@ -949,12 +1122,29 @@ export type Database = {
         Args: { p_email: string; p_name: string }
         Returns: Json
       }
+      criar_avaliacao_manual: {
+        Args: { p_aparelho: string; p_data_exame: string; p_medidas: Json }
+        Returns: string
+      }
+      criar_rascunho_avaliacao: {
+        Args: {
+          p_altura_cm: number
+          p_aparelho: string
+          p_data_exame: string
+          p_medidas: Json
+        }
+        Returns: string
+      }
       decline_invite: { Args: { p_token: string }; Returns: undefined }
       decline_my_student_invite: {
         Args: { p_invite_id: string }
         Returns: undefined
       }
       delete_my_account: { Args: never; Returns: undefined }
+      descartar_avaliacao: {
+        Args: { p_avaliacao_id: string }
+        Returns: undefined
+      }
       get_invite_preview: { Args: { p_token: string }; Returns: Json }
       mark_done: {
         Args: {
@@ -973,6 +1163,7 @@ export type Database = {
         Returns: Json
       }
       request_new_workout: { Args: never; Returns: string }
+      reservar_leitura_avaliacao: { Args: never; Returns: number }
       save_student_profile: {
         Args: {
           p_birth_date: string
@@ -1012,6 +1203,17 @@ export type Database = {
         }
       }
       send_student_invite: { Args: { p_student_id: string }; Returns: Json }
+      serie_avaliacoes: {
+        Args: { p_atual: string; p_base: string }
+        Returns: {
+          avaliacao_id: string
+          data_exame: string
+          massa_gordura_kg: number
+          massa_magra_kg: number
+          variacao_gordura_kg: number
+          variacao_magra_kg: number
+        }[]
+      }
       set_exercise_hidden: {
         Args: { p_exercise_id: string; p_hidden: boolean }
         Returns: undefined

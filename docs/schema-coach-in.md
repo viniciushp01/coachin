@@ -1,6 +1,6 @@
 # Coach In · Desenho do banco de dados (para revisão)
 
-Estado: **aplicado no Supabase até a 0018; a 0019 (avaliações físicas) está escrita e testada, aplicação pendente** (0001 a 0005 em 27/10/2026, 0006 em 28/10/2026, 0008 em 29/10/2026, 0009 em 30/10/2026, 0010 e 0007 em 03/11/2026, 0012 em 04/11/2026, 0013 em 05/11/2026; a 0007 entrou depois da 0010; ver "Resultado da aplicação" no fim). As migrations foram testadas num Postgres 17 (PGlite) com a camada de autenticação do Supabase simulada (247 verificações, todas passando). Base de regras: `contexto-produto.md` (regras 1 a 122) e as decisões de 27/10 (arquivar na troca de professor, exercícios e cargas seguem o aluno).
+Estado: **aplicado no Supabase** (0019 em 30/11/2026; 0001 a 0005 em 27/10/2026, 0006 em 28/10/2026, 0008 em 29/10/2026, 0009 em 30/10/2026, 0010 e 0007 em 03/11/2026, 0012 em 04/11/2026, 0013 em 05/11/2026; a 0007 entrou depois da 0010; ver "Resultado da aplicação" no fim). As migrations foram testadas num Postgres 17 (PGlite) com a camada de autenticação do Supabase simulada (247 verificações, todas passando). Base de regras: `contexto-produto.md` (regras 1 a 122) e as decisões de 27/10 (arquivar na troca de professor, exercícios e cargas seguem o aluno).
 
 Arquivos (em `supabase/`):
 
@@ -269,7 +269,10 @@ Testei localmente com a autenticação **simulada**. Três pontos só se confirm
 - **Cuidado:** `grant execute on all functions in schema private` numa migration futura reabriria os helpers `private.avaliacao_*`; um teste acusa.
 - **Testes (PGlite, Postgres 17.5):** escritos antes (falhavam com a tabela inexistente). **569 verificações** (97 novas): RLS (aluno só o seu; professor só confirmadas de vinculado, perde o acesso com o vínculo arquivado; outro aluno e outro professor não leem; ninguém escreve direto), funções, cálculos, limite, exame de referência e exclusão de conta.
 - **Revisão:** agente separado, sem bloqueante; os dois pontos importantes (rascunho sem reserva e unidade estranha confirmada calada) foram corrigidos antes de aplicar.
-- **Aplicação: PENDENTE.** O `apply_migration` do MCP voltou "declined" em 30/11/2026 (como na 0007 e na 0012). Falta aplicar, regerar `database.types.ts` e rodar o Security Advisor (esperado: as 8 RPCs novas na lista aceita de `security definer` para `authenticated` e `multiple_permissive_policies` em `avaliacoes`, como nas outras tabelas).
+- **Aplicação (30/11/2026):** o `apply_migration` do MCP voltou "declined" duas vezes, sem tela (como na 0007 e na 0012). O Vinicius rodou o arquivo no SQL Editor e a versão `20261130120000 avaliacoes_fisicas` foi inserida à mão em `supabase_migrations.schema_migrations`, sem o texto em `statements`.
+- **Conferido no banco:** 30 medidas no catálogo, limite 5 em `private.configuracoes`, RLS ligada nas 4 tabelas e 5 políticas; `anon` sem `SELECT` e sem `EXECUTE`; `authenticated` sem escrita direta e sem acesso a `private.configuracoes` e aos 7 helpers `private.avaliacao_*`; coluna `rascunhos`, `confirmar_avaliacao` exigindo vínculo e a conferência de unidade presentes.
+- **Advisor:** sem alerta novo de segurança além do padrão aceito: as 6 RPCs `security definer` novas entram na lista de `authenticated` (agora 37); `comparar_avaliacoes` e `serie_avaliacoes` são `security invoker`. Desempenho: `multiple_permissive_policies` em `avaliacoes` (uma política por papel, como nas outras tabelas) e `unused_index` nos dois índices novos (sem dados ainda).
+- **Tipos:** `database.types.ts` com as 4 tabelas e as 8 funções novas (iguais ao gerado; nada mais mudou).
 
 ### Solicitação de novo treino retirada do app (12/11/2026, regra 169, #149)
 
