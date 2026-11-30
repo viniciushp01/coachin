@@ -187,6 +187,7 @@ describe("lerTelaDoAluno: a tela sai do status do vínculo", () => {
         acoes: ["editar", "agendar"],
         perfilAtualizadoEm: "2026-10-20",
         treinosAnteriores: 2,
+        ultimaAvaliacao: null,
       },
     });
     const contagem = consultas.find((c) => c.tabela === "completions");
@@ -207,6 +208,19 @@ describe("lerTelaDoAluno: a tela sai do status do vínculo", () => {
     expect(await lerTelaDoAluno("a1", AGORA)).toMatchObject({
       dados: { perfilAtualizadoEm: null, treinosAnteriores: 0 },
     });
+  });
+
+  it("o atalho de avaliações traz a data do último exame confirmado (regra 181)", async () => {
+    responder(vinculo);
+    respostas.avaliacoes = { data: { data_exame: "2026-09-14" } };
+    expect(await lerTelaDoAluno("a1", AGORA)).toMatchObject({
+      dados: { ultimaAvaliacao: "2026-09-14" },
+    });
+    const consulta = consultas.find((c) => c.tabela === "avaliacoes");
+    expect(consulta?.filtros).toEqual([
+      ["aluno_id", "u1"],
+      ["status", "confirmada"],
+    ]);
   });
 
   it("os treinos anteriores contam os que já começaram no fuso do aluno (o agendado fica fora)", async () => {

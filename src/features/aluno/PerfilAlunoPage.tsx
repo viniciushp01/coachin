@@ -91,6 +91,11 @@ export function PerfilAlunoPage({ dados }: { dados: PerfilDaConta }) {
           <p className="text-body-strong break-words text-text-primary">{professor}</p>
         </Bloco>
       )}
+      <Bloco titulo="Avaliações físicas">
+        <Acao onClick={() => void navegar({ to: "/aluno/perfil/avaliacoes" })}>
+          Minhas avaliações
+        </Acao>
+      </Bloco>
       <Bloco titulo="Conta">
         <Campo rotulo="E-mail" valor={email} />
         <Acao onClick={() => setSair(true)}>Sair</Acao>
