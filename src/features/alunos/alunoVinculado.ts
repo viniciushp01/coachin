@@ -39,6 +39,8 @@ export type AlunoVinculado = {
   perfilAtualizadoEm: string | null;
   /** Treinos já encerrados, para o atalho do Histórico (regra 68). */
   treinosAnteriores: number;
+  /** Data do último exame confirmado ("aaaa-mm-dd"); nulo se o aluno ainda não tem (regra 181). */
+  ultimaAvaliacao: string | null;
 };
 
 export type TelaDoAluno =
@@ -93,12 +95,8 @@ export async function lerTelaDoAluno(
 
   const fuso = await lerFuso(aluno.user_id);
   const { cartao: treino, agendado } = await lerCartaoDoTreino(aluno, agora, false, fuso);
-  const { perfilAtualizadoEm, treinosAnteriores } = await lerResumoDoAcompanhamento(
-    alunoId,
-    aluno.user_id,
-    fuso,
-    agora,
-  );
+  const { perfilAtualizadoEm, treinosAnteriores, ultimaAvaliacao } =
+    await lerResumoDoAcompanhamento(alunoId, aluno.user_id, fuso, agora);
   return {
     tela: "vinculado",
     dados: {
@@ -110,13 +108,14 @@ export async function lerTelaDoAluno(
       acoes: acoesDoRodape({ ativo: treino !== null, agendado }),
       perfilAtualizadoEm,
       treinosAnteriores,
+      ultimaAvaliacao,
     },
   };
 }
 
 /**
  * O que os atalhos de Perfil e Histórico mostram (regra 68): quando o aluno atualizou o perfil e
- * quantos treinos já terminaram (os que começaram, menos o ativo).
+ * quantos treinos já terminaram (os que começaram, menos o ativo) e a data do último exame (regra 181).
  */
 async function lerResumoDoAcompanhamento(
   alunoId: string,
@@ -125,7 +124,7 @@ async function lerResumoDoAcompanhamento(
   agora: Date,
 ) {
   const hoje = hojeDoAluno(fuso, agora);
-  const [perfil, treinos] = await Promise.all([
+  const [perfil, treinos, avaliacao] = await Promise.all([
     contaId
       ? supabase
           .from("student_profiles")
@@ -138,13 +137,25 @@ async function lerResumoDoAcompanhamento(
       .select("id", { count: "exact", head: true })
       .eq("student_id", alunoId)
       .lte("start_date", hoje),
+    contaId
+      ? supabase
+          .from("avaliacoes")
+          .select("data_exame")
+          .eq("aluno_id", contaId)
+          .eq("status", "confirmada")
+          .order("data_exame", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : { data: null, error: null },
   ]);
   if (perfil.error) throw erroDaResposta(perfil.error);
   if (treinos.error) throw erroDaResposta(treinos.error);
+  if (avaliacao.error) throw erroDaResposta(avaliacao.error);
   const atualizado = perfil.data?.completed_at ? perfil.data.updated_at : null;
   return {
     perfilAtualizadoEm: atualizado ? hojeDoAluno(fuso, new Date(atualizado)) : null,
     treinosAnteriores: Math.max((treinos.count ?? 0) - 1, 0),
+    ultimaAvaliacao: avaliacao.data?.data_exame ?? null,
   };
 }
 

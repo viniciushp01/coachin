@@ -36,6 +36,7 @@ const BOTAO_DA_ACAO: Record<AcaoDoRodape, { texto: string; variante: "primary" |
 const ATALHOS = {
   calendario: "/professor/alunos/$alunoId/calendario",
   progressao: "/professor/alunos/$alunoId/progressao",
+  avaliacoes: "/professor/alunos/$alunoId/avaliacoes",
   perfil: "/professor/alunos/$alunoId/perfil",
   historico: "/professor/alunos/$alunoId/historico",
 } as const;
@@ -97,6 +98,16 @@ export function AlunoVinculadoPage({
             />
           </>
         )}
+        <SectionRow
+          icone="trending_up"
+          titulo="Avaliações físicas"
+          detalhe={
+            aluno.ultimaAvaliacao
+              ? `Último exame em ${diaEMes(aluno.ultimaAvaliacao)}`
+              : "Nenhum exame ainda"
+          }
+          onClick={() => void navegar({ to: ATALHOS.avaliacoes, params: { alunoId: aluno.id } })}
+        />
         <SectionRow
           icone="person"
           titulo="Perfil"

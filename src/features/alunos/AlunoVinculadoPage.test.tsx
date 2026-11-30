@@ -29,6 +29,7 @@ const comTreino: AlunoVinculado = {
   acoes: ["editar", "agendar"],
   perfilAtualizadoEm: "2026-10-20",
   treinosAnteriores: 2,
+  ultimaAvaliacao: "2026-09-14",
 };
 
 // Figma Aluno · 3 Sem treino.
@@ -41,6 +42,7 @@ const semTreino: AlunoVinculado = {
   acoes: ["criar"],
   perfilAtualizadoEm: "2026-09-02",
   treinosAnteriores: 1,
+  ultimaAvaliacao: null,
 };
 
 beforeEach(() => navegar.mockReset());
@@ -125,6 +127,13 @@ describe("Atalhos de acompanhamento (regra 68; fatia 7a)", () => {
     expect(screen.queryByRole("button", { name: /^Progressão/ })).toBeNull();
     expect(atalho(/^Perfil/)).toHaveTextContent("Atualizado em 02/09");
     expect(atalho(/^Histórico de treinos/)).toHaveTextContent("1 treino anterior");
+  });
+
+  it("o atalho de avaliações mostra a data do último exame, ou o convite a esperar", () => {
+    const { rerender } = render(<AlunoVinculadoPage aluno={comTreino} />);
+    expect(atalho(/^Avaliações físicas/)).toHaveTextContent("Último exame em 14/09");
+    rerender(<AlunoVinculadoPage aluno={{ ...comTreino, ultimaAvaliacao: null }} />);
+    expect(atalho(/^Avaliações físicas/)).toHaveTextContent("Nenhum exame ainda");
   });
 
   it("perfil ainda não preenchido e nenhum treino anterior", () => {
