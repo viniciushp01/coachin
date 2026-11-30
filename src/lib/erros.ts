@@ -102,6 +102,9 @@ export const MENSAGENS = {
 
   // Avaliações físicas (regras 178 a 186)
   limite_mensal: "Leituras do mês esgotadas. Digite os valores do exame.",
+  // Só da Edge Function extrair-bioimpedancia (leitura por IA): a tela escolhe entre digitar e reenviar.
+  arquivo_invalido: "Envie um PDF ou uma foto do exame, de até 10 MB.",
+  falha_leitura: "Não conseguimos ler o exame. Digite os valores.",
   medidas_vazias: "Preencha pelo menos o peso.",
   peso_obrigatorio: "Informe o peso do exame.",
   data_exame_obrigatoria: "Informe a data do exame.",
