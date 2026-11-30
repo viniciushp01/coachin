@@ -219,6 +219,12 @@ describe("Perfil do aluno (regras 120 e 121)", () => {
     expect(navegar).toHaveBeenCalledWith({ to: "/aluno/perfil/editar" });
   });
 
+  it("'Minhas avaliações' leva à lista de exames (regra 178)", async () => {
+    abrir();
+    await userEvent.click(screen.getByRole("button", { name: "Minhas avaliações" }));
+    expect(navegar).toHaveBeenCalledWith({ to: "/aluno/perfil/avaliacoes" });
+  });
+
   it("'Sair' abre a folha 'Sair do app?'", async () => {
     abrir();
     await userEvent.click(screen.getByRole("button", { name: "Sair" }));
