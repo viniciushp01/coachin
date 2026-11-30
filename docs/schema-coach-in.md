@@ -1,6 +1,6 @@
 # Coach In · Desenho do banco de dados (para revisão)
 
-Estado: **aplicado no Supabase** (0001 a 0005 em 27/10/2026, 0006 em 28/10/2026, 0008 em 29/10/2026, 0009 em 30/10/2026, 0010 e 0007 em 03/11/2026, 0012 em 04/11/2026, 0013 em 05/11/2026; a 0007 entrou depois da 0010; ver "Resultado da aplicação" no fim). As migrations foram testadas num Postgres 17 (PGlite) com a camada de autenticação do Supabase simulada (247 verificações, todas passando). Base de regras: `contexto-produto.md` (regras 1 a 122) e as decisões de 27/10 (arquivar na troca de professor, exercícios e cargas seguem o aluno).
+Estado: **aplicado no Supabase até a 0018; a 0019 (avaliações físicas) está escrita e testada, aplicação pendente** (0001 a 0005 em 27/10/2026, 0006 em 28/10/2026, 0008 em 29/10/2026, 0009 em 30/10/2026, 0010 e 0007 em 03/11/2026, 0012 em 04/11/2026, 0013 em 05/11/2026; a 0007 entrou depois da 0010; ver "Resultado da aplicação" no fim). As migrations foram testadas num Postgres 17 (PGlite) com a camada de autenticação do Supabase simulada (247 verificações, todas passando). Base de regras: `contexto-produto.md` (regras 1 a 122) e as decisões de 27/10 (arquivar na troca de professor, exercícios e cargas seguem o aluno).
 
 Arquivos (em `supabase/`):
 
@@ -24,7 +24,8 @@ Arquivos (em `supabase/`):
 | `migrations/20261112145537_my_request_status.sql` | 0016 · Fatia 7b (#143): `my_request_status()` devolve ao aluno o estado do pedido de novo treino (`none`, `open`, `acted`), para mostrar ou esconder "Cancelar solicitação" (regra 103) sem expor o treino agendado |
 | `migrations/20261112180000_backfill_workout_seen.sql` | 0017 · #151 (regra 170): só dados. `private.backfill_workout_seen()` marca em `workout_seen`, para cada aluno com conta, o treino mais recente já começado com marcação dele e os anteriores, e roda uma vez. Sem mudar schema nem funções existentes. **Aplicada em 13/11/2026** (via MCP; registrada no Supabase como `20261113121930`). |
 | `migrations/20261123131955_my_pending_student_invite.sql` | 0018 · Regra 173 (#157): `my_pending_student_invite()`, `accept_my_student_invite(id)` e `decline_my_student_invite(id)`, para o aluno sem professor tratar, sem o link, o convite pendente do e-mail confirmado da conta. `accept_student_invite` passa a usar as mesmas partes comuns (`private.*`), sem mudar o comportamento |
-| `tests/` | Simulação do Supabase, 472 verificações, `run.sh` (sobe um Postgres descartável) e `pglite/` (o mesmo, sem Postgres instalado) |
+| `migrations/20261130120000_avaliacoes_fisicas.sql` | 0019 · Regras 178 a 186 (#170): avaliações físicas (bioimpedância). Tabelas `avaliacao_metricas`, `avaliacoes`, `avaliacao_medidas` e `avaliacoes_uso`; `private.configuracoes` (limite mensal ajustável); funções do aluno e leituras do comparativo. Ver "Avaliações físicas" abaixo |
+| `tests/` | Simulação do Supabase, 569 verificações, `run.sh` (sobe um Postgres descartável) e `pglite/` (o mesmo, sem Postgres instalado) |
 
 ## 1. Como o banco funciona (5 ideias)
 
@@ -55,6 +56,10 @@ Arquivos (em `supabase/`):
 | `student_exercise_loads` / `load_history` | Carga atual e histórico de edições | Por conta e exercício; o histórico guarda o nome do exercício |
 | `training_requests` | Solicitação de novo treino. **Inativa no app desde 12/11/2026 (regra 169), sem uso; remover só se a funcionalidade for descartada de vez** | Só `open`, `canceled`, `closed` gravados |
 | `workout_seen` | Controle do pop-up "Seu treino novo chegou" | Uma vez por treino |
+| `avaliacao_metricas` | Catálogo fechado das 30 medidas da regra 182: unidade padrão, unidades aceitas, faixa plausível e ordem | 0019. Só migration escreve; todo logado lê |
+| `avaliacoes` | Exame de bioimpedância: data, aparelho, origem (`ia`/`manual`), status (`rascunho`/`confirmada`) | 0019. Por **conta** do aluno (segue o aluno entre professores, como o perfil). Rascunho pode ficar sem data; `altura_exame_cm` só existe no rascunho (conferência com o perfil) e é apagada ao confirmar |
+| `avaliacao_medidas` | Uma linha por medida presente: valor, unidade, `origem_valor` (`lido`/`calculado`/`digitado`), faixa do aparelho, escala, alerta | 0019. Medida ausente = sem linha. `alerta` (`fora_do_plausivel`, `unidade_estranha`, `soma_nao_confere`) só no rascunho |
+| `avaliacoes_uso` | Leituras por IA do aluno no mês (regra 184) | 0019. Não diminui ao descartar |
 | view `teacher_student_list` | Lista de alunos do professor já com status, treino atual, agendado, pedido (**colunas `has_open_request`, `request_cancelable` e `request_created_at`: inativas no app desde 12/11/2026, regra 169, sem uso; remover só se a funcionalidade for descartada de vez**) e último treino (data em `last_done_on` e ficha em `last_done_letter`, 0010) | Calculada no fuso de cada aluno; respeita a RLS de quem consulta |
 
 ## 3. Quem enxerga o quê
@@ -68,6 +73,7 @@ Arquivos (em `supabase/`):
 | Marcações e cargas | Próprias | De alunos ativos dele; cargas só de exercícios que **ele** enxerga | Nenhum |
 | Exercícios | Pré-definidos + os que aparecem nos treinos/cargas dele (mesmo de professor antigo) | Pré-definidos + os que ele criou | Nenhum |
 | Convites | Pré-visualização pelo link (sem login) | Os que ele enviou | Os de professor |
+| Avaliações físicas (0019) | Próprias, rascunhos inclusive; a própria cota | Só as **confirmadas** de alunos **ativos** dele (todas, também as feitas com professor antigo), sem escrita | Nenhuma |
 
 Conta **bloqueada** perde acesso a tudo, mas ainda lê o próprio perfil (para mostrar a tela de bloqueio). Aluno de professor bloqueado continua vendo e marcando o treino ativo (regra 96).
 
@@ -80,6 +86,8 @@ Conta **bloqueada** perde acesso a tudo, mas ainda lê o próprio perfil (para m
 **Treino:** `save_workout` (cria ou edita o treino inteiro de uma vez; desde a 0012 confere os limites: semanas de 1 a 104, séries de 1 a 20, repetições ou tempo até 20 caracteres, descanso de 0 a 600), `cancel_scheduled_workout`.
 
 **Aluno:** `mark_done`, `undo_done`, `set_load`, `pending_new_workout_notice` e `acknowledge_new_workout` (pop-up "Seu treino novo chegou", usadas pela home do aluno desde o #151, regra 170; `private.backfill_workout_seen()`, da 0017, fica fora da API, sem `EXECUTE` para `anon` e `authenticated`). **Inativas no app desde 12/11/2026 (regra 169), sem uso; remover só se a funcionalidade for descartada de vez:** `request_new_workout`, `cancel_training_request` e `my_request_status` (só leitura: estado do pedido, `none`/`open`/`acted`).
+
+**Avaliações físicas (0019, regras 178 a 186):** escrita só do aluno com vínculo ativo (regra 91; senão `no_teacher_link`): `criar_avaliacao_manual(data, aparelho, medidas)` (nasce confirmada, não conta no limite), `reservar_leitura_avaliacao()` (a Edge Function da fatia 2 chama **antes** de mandar o exame à IA; devolve quantas restam; `limite_mensal`), `criar_rascunho_avaliacao(data, aparelho, altura_cm, medidas)` (só a Edge Function chama, com o JWT do aluno). Sem exigir vínculo: `confirmar_avaliacao(id, data, aparelho, medidas)`, `descartar_avaliacao(id)` (só rascunho) e `cota_leitura_avaliacoes()` (`{limite, usados, restantes}`). Leituras `security invoker` (respeitam a RLS, aluno e professor): `comparar_avaliacoes(base, atual)` (as 8 medidas da regra 186 com base, atual, variação e `aparelhos_diferentes`) e `serie_avaliacoes(base, atual)` (massa de gordura e massa magra de cada exame confirmado entre os dois, com a variação desde o base).
 
 **Erros** são códigos curtos para o app traduzir para pt-BR, por exemplo: `invite_expired`, `invite_replaced`, `invite_used`, `invite_declined`, `email_mismatch`, `switch_requires_confirmation`, `scheduled_exists`, `start_in_past`, `workout_needs_day`, `day_needs_exercise`, `date_out_of_range`, `workout_not_current`, `professor_already_acted`, `request_already_open`, `exercise_exists`, `muscle_group_invalid`, `load_mode_invalid`, `measure_invalid`, `phone_invalid`, `height_invalid`, `weight_invalid`, `forbidden`. A lista completa sai de `grep "raise exception" supabase/migrations/*.sql`.
 
@@ -123,7 +131,7 @@ Testei localmente com a autenticação **simulada**. Três pontos só se confirm
 2. Rodar o **Security Advisor** do Supabase depois (alertas de RLS ou de função sem `search_path`).
 3. Criar o administrador conforme o comentário no fim da migration 0001.
 
-**Ordem de aplicação:** os arquivos de `supabase/migrations/`, na ordem do timestamp do nome (0001 accounts_and_invites, 0002 exercises_and_workouts, 0003 records_requests_views, 0004 seed_predefined_exercises, 0005 advisor_fixes, 0006 workout_before_link, 0008 invite_preview_teacher_unavailable, 0009 invite_email_claim, 0010 teacher_list_last_done_letter, 0007 exercise_catalog, que roda depois da 0010, 0012 save_workout_limits, 0013 similar_exercises_order_hidden, 0014 short_invite_token, 0011 set_exercise_settings, 0015 student_without_invite, 0016 my_request_status, 0017 backfill_workout_seen, 0018 my_pending_student_invite, a última), no projeto `kfjjiajxgbsqpuskxbzb`. Só o Claude Code aplica (MCP), e gera os tipos TypeScript em seguida.
+**Ordem de aplicação:** os arquivos de `supabase/migrations/`, na ordem do timestamp do nome (0001 accounts_and_invites, 0002 exercises_and_workouts, 0003 records_requests_views, 0004 seed_predefined_exercises, 0005 advisor_fixes, 0006 workout_before_link, 0008 invite_preview_teacher_unavailable, 0009 invite_email_claim, 0010 teacher_list_last_done_letter, 0007 exercise_catalog, que roda depois da 0010, 0012 save_workout_limits, 0013 similar_exercises_order_hidden, 0014 short_invite_token, 0011 set_exercise_settings, 0015 student_without_invite, 0016 my_request_status, 0017 backfill_workout_seen, 0018 my_pending_student_invite, 0019 avaliacoes_fisicas, a última), no projeto `kfjjiajxgbsqpuskxbzb`. Só o Claude Code aplica (MCP), e gera os tipos TypeScript em seguida.
 
 **Rodar os testes:** `supabase/tests/run.sh` (precisa de Postgres 16 instalado e Linux/WSL/macOS; sobe e derruba um banco descartável) ou, sem Postgres (Windows), `npm --prefix supabase/tests/pglite install` e `node supabase/tests/pglite/run.mjs` (Postgres 17.5 em WebAssembly, PGlite 0.4.6, banco em memória, um comando por transação como o `psql -f`; `--sem-pgcrypto` troca `digest` e `gen_random_bytes` por equivalentes nativos só no harness). Os dois devem terminar com "TODOS OS TESTES PASSARAM".
 
@@ -243,6 +251,25 @@ Testei localmente com a autenticação **simulada**. Três pontos só se confirm
 - **Revisão:** agente separado, sem bloqueante no banco.
 - **Advisor:** só as três RPCs novas na lista já aceita de `security definer` para `authenticated` (agora 31); nenhuma nova para `anon`.
 - **Tipos:** regerados; só as três funções novas em `database.types.ts`.
+
+### Avaliações físicas (0019, regras 178 a 186, #170)
+
+- **Formato das medidas** (as três funções de escrita): `[{"metrica", "valor" (número), "unidade"?, "faixa_min"?, "faixa_max"?, "escala"?}]`. `metrica` precisa estar em `avaliacao_metricas` (`metrica_invalida`); valor não numérico, repetido ou faixa invertida dão `medida_invalida`; lista vazia, `medidas_vazias`.
+- **Rascunho (IA):** origem `lido`, guarda a unidade lida. Data fora de 2000 a hoje e altura fora de 50 a 250 cm ficam vazias para o aluno preencher. Valor fora da faixa plausível, unidade fora das aceitas e peso ≠ massa de gordura + massa magra (tolerância 0,5 kg, só com massa magra lida) viram **alerta na linha**, não erro: a revisão destaca o campo (Figma "Revisar com atenção").
+- **Confirmar:** recebe a lista como está na revisão e a troca inteira. Valor igual ao que estava mantém a origem (`lido`/`calculado`); mudado ou novo vira `digitado`; medida que não veio é apagada; faixa e escala **com a chave ausente** ficam as do aparelho. Grava sempre a unidade padrão. Exige data (`data_exame_obrigatoria`, `data_exame_invalida`) e peso (`peso_obrigatorio`); valor fora do plausível dá `medida_invalida` e a soma que não bate, `medidas_inconsistentes`. Apaga a altura de conferência. Já confirmado: `avaliacao_ja_confirmada`; de outra conta: `avaliacao_nao_encontrada`.
+- **Derivados (regra 182):** massa magra = peso − massa de gordura (2 casas) e % de água = água total (L) ÷ peso × 100 (1 casa), calculados no banco quando o exame não traz e recalculados a cada gravação; o que foi lido ou digitado não é tocado. Exame de referência (InBody de 14/09/2026): 42,2 kg e 47,3 %.
+- **Limite (regra 184):** `private.configuracoes` (`avaliacoes_limite_mensal` = 5; ajuste com `update` no SQL Editor, sem deploy). O mês é o do fuso do aluno. O contador sobe numa só instrução (`insert … on conflict … where qtd < limite`), sem corrida.
+- **Comparativo (regras 183 e 186):** exame sem aparelho conta como aparelho diferente (ponto em aberto). Ordem dos exames: data do exame e depois a hora da confirmação.
+- **Exclusão de conta (regras 53 e 120):** `avaliacoes` e `avaliacoes_uso` pendem de `profiles` com `on delete cascade`; `delete_my_account` apaga tudo (testado).
+- **Nomes em português**, diferente do resto do schema, para casar com os nomes já usados nas issues e nos prompts das fatias 2 e 3 (`confirmar_avaliacao`, `descartar_avaliacao`, `limite_mensal`).
+- **Ajustes ao modelo proposto na issue:** sem coluna `tipo` (o tipo de massa muscular já está na chave: `musculo_esqueletico_kg` ou `musculo_total_kg`); com `altura_exame_cm` (o Figma mostra a altura lida na revisão) e `alerta`; catálogo em tabela, para validar as chaves por chave estrangeira e deixar a faixa plausível num lugar só; funções `reservar_leitura_avaliacao`, `criar_rascunho_avaliacao` e `cota_leitura_avaliacoes` já nesta migration, para a fatia 2 não precisar de outra.
+- **Rascunho só com leitura reservada:** cada `reservar_leitura_avaliacao` vale um `criar_rascunho_avaliacao` no mês (coluna `avaliacoes_uso.rascunhos`); sem reserva, `leitura_nao_reservada`. Assim o aluno não cria rascunho ilimitado chamando a função direto, sem passar pela Edge Function.
+- **Unidade estranha na confirmação:** medida lida com alerta `unidade_estranha` e confirmada com o mesmo valor dá `unidade_nao_conferida` (150 lb não vira 150 kg calado); unidade lida e aceita (ex.: gordura visceral em cm²) é mantida. Massa magra e % de água que eram `calculado` e voltam do app são ignoradas e recalculadas. Valores e faixas com até 3 casas.
+- **Vínculo:** criar, reservar e confirmar exigem professor ativo (`no_teacher_link`, regra 91); descartar o rascunho e ler a cota, não.
+- **Cuidado:** `grant execute on all functions in schema private` numa migration futura reabriria os helpers `private.avaliacao_*`; um teste acusa.
+- **Testes (PGlite, Postgres 17.5):** escritos antes (falhavam com a tabela inexistente). **569 verificações** (97 novas): RLS (aluno só o seu; professor só confirmadas de vinculado, perde o acesso com o vínculo arquivado; outro aluno e outro professor não leem; ninguém escreve direto), funções, cálculos, limite, exame de referência e exclusão de conta.
+- **Revisão:** agente separado, sem bloqueante; os dois pontos importantes (rascunho sem reserva e unidade estranha confirmada calada) foram corrigidos antes de aplicar.
+- **Aplicação: PENDENTE.** O `apply_migration` do MCP voltou "declined" em 30/11/2026 (como na 0007 e na 0012). Falta aplicar, regerar `database.types.ts` e rodar o Security Advisor (esperado: as 8 RPCs novas na lista aceita de `security definer` para `authenticated` e `multiple_permissive_policies` em `avaliacoes`, como nas outras tabelas).
 
 ### Solicitação de novo treino retirada do app (12/11/2026, regra 169, #149)
 
