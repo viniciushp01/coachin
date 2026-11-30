@@ -1662,3 +1662,296 @@ begin
   perform t.ok((r ->> 'switched')::boolean, 'convite da conta: a troca pelo link segue igual');
   perform t.su();
 end $$;
+
+
+-- ---------------------------------------------------------------------
+-- Avaliações físicas (bioimpedância), regras 178 a 186 (#170)
+-- ---------------------------------------------------------------------
+create function t.av_conta(p_uid uuid, p_email text, p_papel text default 'aluno') returns void
+language plpgsql as $$
+begin
+  insert into auth.users (id, email, email_confirmed_at) values (p_uid, p_email, now());
+  if p_papel = 'professor' then update public.profiles set role = 'professor' where id = p_uid; end if;
+end $$;
+-- Exame InBody de referência (14/09/2026), como a IA o devolveria.
+create function t.av_inbody() returns jsonb language sql immutable as $$
+  select '[
+    {"metrica":"peso_kg","valor":65.1,"unidade":"kg","faixa_min":44.6,"faixa_max":60.3},
+    {"metrica":"imc","valor":26.1},
+    {"metrica":"gordura_pct","valor":35.2,"unidade":"%"},
+    {"metrica":"musculo_esqueletico_kg","valor":23,"unidade":"kg"},
+    {"metrica":"massa_gordura_kg","valor":22.9,"unidade":"kg","faixa_min":10.5,"faixa_max":16.8},
+    {"metrica":"agua_total_l","valor":30.8,"unidade":"L","faixa_min":26.7,"faixa_max":32.6},
+    {"metrica":"proteina_kg","valor":8.3,"faixa_min":7.2,"faixa_max":8.7},
+    {"metrica":"minerais_kg","valor":3.0,"faixa_min":2.4,"faixa_max":3.0},
+    {"metrica":"tmb_kcal","valor":1281,"unidade":"kcal"},
+    {"metrica":"gordura_visceral","valor":10,"faixa_min":1,"faixa_max":9,"escala":"nivel_1_20"},
+    {"metrica":"rcq","valor":0.90,"faixa_min":0.75,"faixa_max":0.85},
+    {"metrica":"grau_obesidade_pct","valor":124,"unidade":"%","faixa_min":90,"faixa_max":110},
+    {"metrica":"pontuacao","valor":71},
+    {"metrica":"peso_ideal_kg","valor":54.8},
+    {"metrica":"controle_peso_kg","valor":-10.3},
+    {"metrica":"controle_gordura_kg","valor":-10.3},
+    {"metrica":"controle_muscular_kg","valor":0},
+    {"metrica":"massa_magra_braco_dir_kg","valor":2.13},
+    {"metrica":"massa_magra_braco_esq_kg","valor":2.05},
+    {"metrica":"massa_magra_tronco_kg","valor":18.76},
+    {"metrica":"massa_magra_perna_dir_kg","valor":6.11},
+    {"metrica":"massa_magra_perna_esq_kg","valor":5.99},
+    {"metrica":"gordura_braco_dir_kg","valor":1.60},
+    {"metrica":"gordura_braco_esq_kg","valor":1.60},
+    {"metrica":"gordura_tronco_kg","valor":11.70},
+    {"metrica":"gordura_perna_dir_kg","valor":3.40},
+    {"metrica":"gordura_perna_esq_kg","valor":3.40}
+  ]'::jsonb
+$$;
+create function t.av_valor(p_av uuid, p_m text) returns numeric language sql stable as $$
+  select valor from public.avaliacao_medidas where avaliacao_id = p_av and metrica = p_m
+$$;
+create function t.av_origem(p_av uuid, p_m text) returns text language sql stable as $$
+  select origem_valor from public.avaliacao_medidas where avaliacao_id = p_av and metrica = p_m
+$$;
+
+do $$
+declare
+  u_pa uuid := '00000000-0000-0000-0000-00000000a7e1'; u_pb uuid := '00000000-0000-0000-0000-00000000a7e2';
+  u_a  uuid := '00000000-0000-0000-0000-00000000a7f1'; u_b  uuid := '00000000-0000-0000-0000-00000000a7f2';
+  u_c  uuid := '00000000-0000-0000-0000-00000000a7f3'; u_d  uuid := '00000000-0000-0000-0000-00000000a7f4';
+  v_ok jsonb := '[{"metrica":"peso_kg","valor":70},{"metrica":"massa_gordura_kg","valor":20},{"metrica":"agua_total_l","valor":35}]';
+  v_rasc uuid; v_ruim uuid; v_man1 uuid; v_man2 uuid; v_c uuid; v_lb uuid; v_b uuid; v_bm uuid; v_conf jsonb; v_n int; r record;
+begin
+  perform t.su();
+  perform t.av_conta(u_pa, 'av-pa@x.com', 'professor'); perform t.av_conta(u_pb, 'av-pb@x.com', 'professor');
+  perform t.av_conta(u_a, 'av-a@x.com'); perform t.av_conta(u_b, 'av-b@x.com');
+  perform t.av_conta(u_c, 'av-c@x.com'); perform t.av_conta(u_d, 'av-d@x.com');
+  insert into public.students (teacher_id, user_id, name, status, linked_at) values
+    (u_pa, u_a, 'Av A', 'active', now()), (u_pa, u_b, 'Av B', 'active', now()), (u_pb, u_c, 'Av C', 'active', now());
+
+  -- Catálogo de medidas (regra 182)
+  perform t.ok((select count(*) from public.avaliacao_metricas) = 30, 'avaliações: catálogo com as 30 medidas da regra 182');
+
+  -- Sem sessão, nada
+  perform t.ok(not has_table_privilege('anon', 'public.avaliacoes', 'select')
+               and not has_table_privilege('anon', 'public.avaliacao_medidas', 'select')
+               and not has_table_privilege('anon', 'public.avaliacoes_uso', 'select'), 'avaliações: anon não lê');
+  perform t.ok(not has_function_privilege('anon', 'public.criar_avaliacao_manual(date, text, jsonb)', 'execute')
+               and not has_function_privilege('anon', 'public.comparar_avaliacoes(uuid, uuid)', 'execute'), 'avaliações: anon não executa');
+
+  -- Sem professor, nada de dado de saúde (regra 91)
+  perform t.login_uid(u_d);
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, %L) $q$, t.today(), v_ok), 'no_teacher_link');
+  perform t.err($q$ select public.reservar_leitura_avaliacao() $q$, 'no_teacher_link');
+
+  -- Digitar os valores (regras 180 e 182)
+  perform t.login_uid(u_a);
+  perform t.err(format($q$ select public.criar_avaliacao_manual(null, null, %L) $q$, v_ok), 'data_exame_obrigatoria');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, %L) $q$, t.today() + 2, v_ok), 'data_exame_invalida');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, '[{"metrica":"massa_gordura_kg","valor":20}]') $q$, t.today()), 'peso_obrigatorio');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, '[]') $q$, t.today()), 'medidas_vazias');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, '[{"metrica":"altura_cm","valor":170}]') $q$, t.today()), 'metrica_invalida');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, '[{"metrica":"peso_kg","valor":651}]') $q$, t.today()), 'medida_invalida');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, '[{"metrica":"peso_kg","valor":70},{"metrica":"gordura_pct","valor":80}]') $q$, t.today()), 'medida_invalida');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, '[{"metrica":"peso_kg","valor":70},{"metrica":"gordura_pct","valor":2}]') $q$, t.today()), 'medida_invalida');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, '[{"metrica":"peso_kg","valor":"70"}]') $q$, t.today()), 'medida_invalida');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, '[{"metrica":"peso_kg","valor":70},{"metrica":"peso_kg","valor":71}]') $q$, t.today()), 'medida_invalida');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, '[{"metrica":"peso_kg","valor":70,"faixa_min":60,"faixa_max":50}]') $q$, t.today()), 'medida_invalida');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, '[{"metrica":"peso_kg","valor":65.1},{"metrica":"massa_gordura_kg","valor":22.9},{"metrica":"massa_magra_kg","valor":50}]') $q$, t.today()), 'medidas_inconsistentes');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, %L, %L) $q$, t.today(), repeat('x', 81), v_ok), 'aparelho_invalido');
+
+  v_man1 := public.criar_avaliacao_manual(t.today() - 30, '  ', v_ok);
+  perform t.ok((select status = 'confirmada' and origem = 'manual' and confirmado_em is not null and aparelho is null
+                  from public.avaliacoes where id = v_man1), 'avaliações: valor digitado entra já confirmado (regra 180)');
+  perform t.ok(t.av_origem(v_man1, 'peso_kg') = 'digitado', 'avaliações: medida digitada marcada como "digitado"');
+  perform t.ok(t.av_valor(v_man1, 'massa_magra_kg') = 50 and t.av_origem(v_man1, 'massa_magra_kg') = 'calculado',
+               'avaliações: massa magra = peso − massa de gordura, "calculado"');
+  perform t.ok(t.av_valor(v_man1, 'agua_pct') = 50.0 and t.av_origem(v_man1, 'agua_pct') = 'calculado',
+               'avaliações: % de água = água ÷ peso × 100, "calculado"');
+  perform t.ok(t.av_valor(v_man1, 'gordura_pct') is null, 'avaliações: medida ausente fica vazia');
+
+  -- Limite mensal de leituras (regra 184)
+  perform t.ok(public.cota_leitura_avaliacoes() = '{"limite":5,"usados":0,"restantes":5}'::jsonb,
+               'avaliações: cota começa em 5 e digitar não conta');
+  for v_n in 1..5 loop
+    perform t.ok(public.reservar_leitura_avaliacao() = 5 - v_n, format('avaliações: leitura %s reservada', v_n));
+  end loop;
+  perform t.err($q$ select public.reservar_leitura_avaliacao() $q$, 'limite_mensal');
+  perform t.ok(public.cota_leitura_avaliacoes() ->> 'restantes' = '0', 'avaliações: cota esgotada');
+  v_man2 := public.criar_avaliacao_manual(t.today() - 1, 'Tanita', '[{"metrica":"peso_kg","valor":68},{"metrica":"massa_gordura_kg","valor":17},{"metrica":"gordura_pct","valor":25}]');
+  perform t.ok(v_man2 is not null, 'avaliações: com a cota esgotada, digitar segue liberado');
+  perform t.login_uid(u_b);
+  perform t.ok(public.cota_leitura_avaliacoes() ->> 'usados' = '0', 'avaliações: a cota é por aluno');
+
+  -- Rascunho lido pela IA (regras 179, 180 e 182)
+  perform t.login_uid(u_a);
+  perform t.err($q$ select public.criar_rascunho_avaliacao('2026-09-14', 'InBody', 158, '[]') $q$, 'medidas_vazias');
+  v_rasc := public.criar_rascunho_avaliacao('2026-09-14', 'InBody', 158, t.av_inbody());
+  perform t.ok((select status = 'rascunho' and origem = 'ia' and data_exame = '2026-09-14' and altura_exame_cm = 158
+                  from public.avaliacoes where id = v_rasc), 'avaliações: leitura da IA nasce rascunho');
+  perform t.ok((select count(*) from public.avaliacao_medidas where avaliacao_id = v_rasc) = 29,
+               'avaliações: rascunho guarda as 27 medidas lidas e as 2 calculadas');
+  perform t.ok(t.av_valor(v_rasc, 'massa_magra_kg') = 42.2 and t.av_valor(v_rasc, 'agua_pct') = 47.3,
+               'avaliações: exame de referência calcula massa magra 42,2 e água 47,3%');
+  perform t.ok(t.av_origem(v_rasc, 'peso_kg') = 'lido' and t.av_origem(v_rasc, 'massa_magra_kg') = 'calculado',
+               'avaliações: lido e calculado marcados');
+  perform t.ok((select faixa_min = 44.6 and faixa_max = 60.3 from public.avaliacao_medidas where avaliacao_id = v_rasc and metrica = 'peso_kg')
+               and (select escala = 'nivel_1_20' from public.avaliacao_medidas where avaliacao_id = v_rasc and metrica = 'gordura_visceral'),
+               'avaliações: faixa do aparelho e escala guardadas');
+  perform t.ok(not exists (select 1 from public.avaliacao_medidas where avaliacao_id = v_rasc and alerta is not null),
+               'avaliações: exame de referência sem alerta');
+
+  -- Rascunho suspeito: alerta, não erro silencioso
+  v_ruim := public.criar_rascunho_avaliacao('2099-01-01', 'InBody', 30,
+    '[{"metrica":"peso_kg","valor":651},{"metrica":"massa_gordura_kg","valor":22.9,"unidade":"lb"},{"metrica":"massa_magra_kg","valor":10}]');
+  perform t.ok((select data_exame is null and altura_exame_cm is null from public.avaliacoes where id = v_ruim),
+               'avaliações: data ou altura impossível no rascunho fica vazia para o aluno preencher');
+  perform t.ok((select alerta from public.avaliacao_medidas where avaliacao_id = v_ruim and metrica = 'peso_kg') = 'fora_do_plausivel',
+               'avaliações: peso 651 vira alerta no rascunho');
+  perform t.ok((select alerta from public.avaliacao_medidas where avaliacao_id = v_ruim and metrica = 'massa_gordura_kg') = 'unidade_estranha',
+               'avaliações: unidade estranha vira alerta');
+  perform t.ok((select alerta from public.avaliacao_medidas where avaliacao_id = v_ruim and metrica = 'massa_magra_kg') = 'soma_nao_confere',
+               'avaliações: peso diferente de gordura + massa magra vira alerta');
+
+  -- Quem vê o quê (regra 181)
+  perform t.login_uid(u_pa);
+  perform t.ok(not exists (select 1 from public.avaliacoes where id in (v_rasc, v_ruim))
+               and not exists (select 1 from public.avaliacao_medidas where avaliacao_id = v_rasc),
+               'avaliações: professor não vê rascunho');
+  perform t.ok((select count(*) from public.avaliacoes where aluno_id = u_a) = 2
+               and (select count(*) from public.avaliacao_medidas where avaliacao_id = v_man1) = 5,
+               'avaliações: professor vê as confirmadas do aluno vinculado');
+  perform t.err(format($q$ insert into public.avaliacoes (aluno_id, data_exame, origem, status, confirmado_em) values (%L, current_date, 'manual', 'confirmada', now()) $q$, u_a), 'permission denied');
+  perform t.err(format($q$ update public.avaliacao_medidas set valor = 1 where avaliacao_id = %L $q$, v_man1), 'permission denied');
+  perform t.err(format($q$ delete from public.avaliacoes where id = %L $q$, v_man1), 'permission denied');
+  perform t.err(format($q$ select public.criar_avaliacao_manual(%L, null, %L) $q$, t.today(), v_ok), 'forbidden');
+  perform t.err(format($q$ select public.confirmar_avaliacao(%L, '2026-09-14', null, %L) $q$, v_rasc, t.av_inbody()), 'forbidden');
+  perform t.err(format($q$ select public.descartar_avaliacao(%L) $q$, v_rasc), 'forbidden');
+  perform t.err($q$ select public.reservar_leitura_avaliacao() $q$, 'forbidden');
+  perform t.login_uid(u_pb);
+  perform t.ok(not exists (select 1 from public.avaliacoes where aluno_id = u_a)
+               and not exists (select 1 from public.avaliacao_medidas where avaliacao_id = v_man1),
+               'avaliações: professor de outro aluno não vê');
+  perform t.login_uid(u_b);
+  perform t.ok(not exists (select 1 from public.avaliacoes where aluno_id = u_a)
+               and not exists (select 1 from public.avaliacao_medidas where avaliacao_id in (v_man1, v_rasc))
+               and not exists (select 1 from public.avaliacoes_uso where aluno_id = u_a),
+               'avaliações: outro aluno não vê');
+  perform t.err(format($q$ select public.confirmar_avaliacao(%L, '2026-09-14', null, %L) $q$, v_rasc, t.av_inbody()), 'avaliacao_nao_encontrada');
+  perform t.err(format($q$ select public.descartar_avaliacao(%L) $q$, v_rasc), 'avaliacao_nao_encontrada');
+  perform t.err(format($q$ insert into public.avaliacoes (aluno_id, data_exame, origem, status, confirmado_em) values (%L, current_date, 'manual', 'confirmada', now()) $q$, u_b), 'permission denied');
+
+  -- Rascunho só com leitura reservada; unidade estranha precisa ser corrigida
+  perform t.login_uid(u_b);
+  perform t.err(format($q$ select public.criar_rascunho_avaliacao(%L, null, null, %L) $q$, t.today(), v_ok), 'leitura_nao_reservada');
+  perform t.ok(not has_table_privilege('authenticated', 'private.configuracoes', 'select'), 'avaliações: configuração fora do alcance do app');
+  perform t.login_uid(u_a);
+  v_lb := public.criar_rascunho_avaliacao('2026-10-01', 'X', null,
+    '[{"metrica":"peso_kg","valor":150,"unidade":"lb"},{"metrica":"gordura_visceral","valor":95,"unidade":"cm²","escala":"area_cm2"}]');
+  perform t.err(format($q$ select public.confirmar_avaliacao(%L, '2026-10-01', 'X', '[{"metrica":"peso_kg","valor":150},{"metrica":"gordura_visceral","valor":95}]') $q$, v_lb),
+                'unidade_nao_conferida');
+  perform public.confirmar_avaliacao(v_lb, '2026-10-01', 'X', '[{"metrica":"peso_kg","valor":68.0400000001},{"metrica":"gordura_visceral","valor":95}]');
+  perform t.ok(t.av_valor(v_lb, 'peso_kg') = 68.04 and (select unidade = 'kg' from public.avaliacao_medidas where avaliacao_id = v_lb and metrica = 'peso_kg'),
+               'avaliações: peso corrigido fica em kg, com até 3 casas');
+  perform t.ok((select unidade = 'cm²' and origem_valor = 'lido' from public.avaliacao_medidas where avaliacao_id = v_lb and metrica = 'gordura_visceral'),
+               'avaliações: unidade lida e aceita (gordura visceral em cm²) é mantida');
+  perform t.su();
+  delete from public.avaliacoes where id = v_lb;   -- fora do comparativo abaixo
+
+  -- Vínculo arquivado: o professor deixa de ver; o aluno sem professor não confirma
+  perform t.login_uid(u_b);
+  perform t.ok(public.reservar_leitura_avaliacao() = 4, 'avaliações: aluno B reserva uma leitura');
+  v_b := public.criar_rascunho_avaliacao(t.today(), null, null, v_ok);
+  v_bm := public.criar_avaliacao_manual(t.today(), null, v_ok);
+  perform t.login_uid(u_pa);
+  perform t.ok(exists (select 1 from public.avaliacoes where id = v_bm), 'avaliações: professor vê o exame do aluno B');
+  perform t.su();
+  update public.students set status = 'archived', archived_at = now(), archive_reason = 'teacher_switch' where user_id = u_b;
+  perform t.login_uid(u_pa);
+  perform t.ok(not exists (select 1 from public.avaliacoes where aluno_id = u_b)
+               and not exists (select 1 from public.avaliacao_medidas where avaliacao_id = v_bm)
+               and (select count(*) from public.serie_avaliacoes(v_bm, v_bm)) = 0,
+               'avaliações: com o vínculo arquivado, o professor não vê mais');
+  perform t.err(format($q$ select * from public.comparar_avaliacoes(%L, %L) $q$, v_bm, v_bm), 'avaliacao_nao_encontrada');
+  perform t.login_uid(u_b);
+  perform t.ok(exists (select 1 from public.avaliacoes where id = v_bm), 'avaliações: o aluno sem professor segue vendo os próprios');
+  perform t.err(format($q$ select public.confirmar_avaliacao(%L, %L, null, %L) $q$, v_b, t.today(), v_ok), 'no_teacher_link');
+  perform public.descartar_avaliacao(v_b);
+  perform t.ok(not exists (select 1 from public.avaliacoes where id = v_b), 'avaliações: sem professor, descartar o rascunho segue liberado');
+
+  -- Confirmar (regra 180)
+  perform t.login_uid(u_a);
+  perform t.err(format($q$ select public.confirmar_avaliacao(%L, '2026-09-14', 'InBody', %L) $q$,
+                v_ruim, '[{"metrica":"peso_kg","valor":651},{"metrica":"massa_gordura_kg","valor":23}]'), 'medida_invalida');
+  perform t.err(format($q$ select public.confirmar_avaliacao(%L, null, 'InBody', %L) $q$, v_ruim, v_ok), 'data_exame_obrigatoria');
+  perform public.descartar_avaliacao(v_ruim);
+  perform t.ok(not exists (select 1 from public.avaliacoes where id = v_ruim), 'avaliações: descartar apaga o rascunho');
+  perform t.ok(public.cota_leitura_avaliacoes() ->> 'usados' = '5', 'avaliações: descartar não devolve a cota');
+
+  -- o app devolve o que mostrou, sem as faixas; troca só o IMC e o peso
+  select jsonb_agg(jsonb_build_object('metrica', metrica, 'valor',
+           case metrica when 'imc' then 26.0 when 'peso_kg' then 66.1 when 'massa_magra_kg' then 99 else valor end))
+    into v_conf from public.avaliacao_medidas where avaliacao_id = v_rasc;
+  perform public.confirmar_avaliacao(v_rasc, '2026-09-14', 'InBody 270', v_conf);
+  perform t.ok((select status = 'confirmada' and confirmado_em is not null and altura_exame_cm is null and aparelho = 'InBody 270'
+                  from public.avaliacoes where id = v_rasc), 'avaliações: confirmar vale o exame e descarta a altura de conferência');
+  perform t.ok(t.av_origem(v_rasc, 'imc') = 'digitado' and t.av_origem(v_rasc, 'peso_kg') = 'digitado'
+               and t.av_origem(v_rasc, 'gordura_pct') = 'lido', 'avaliações: valor corrigido vira "digitado", o resto segue "lido"');
+  perform t.ok(t.av_valor(v_rasc, 'massa_magra_kg') = 43.2 and t.av_origem(v_rasc, 'massa_magra_kg') = 'calculado'
+               and t.av_valor(v_rasc, 'agua_pct') = 46.6, 'avaliações: confirmar recalcula os derivados');
+  perform t.ok((select faixa_min = 44.6 from public.avaliacao_medidas where avaliacao_id = v_rasc and metrica = 'peso_kg')
+               and (select escala = 'nivel_1_20' from public.avaliacao_medidas where avaliacao_id = v_rasc and metrica = 'gordura_visceral'),
+               'avaliações: confirmar sem mandar a faixa mantém a do aparelho');
+  perform t.err(format($q$ select public.confirmar_avaliacao(%L, '2026-09-14', null, %L) $q$, v_rasc, v_conf), 'avaliacao_ja_confirmada');
+  perform t.err(format($q$ select public.descartar_avaliacao(%L) $q$, v_rasc), 'avaliacao_ja_confirmada');
+  perform t.login_uid(u_pa);
+  perform t.ok(exists (select 1 from public.avaliacoes where id = v_rasc), 'avaliações: depois de confirmado, o professor vê');
+
+  -- Comparativo (regras 183 e 186): base = InBody de 14/09, atual = Tanita de ontem
+  perform t.login_uid(u_a);
+  perform t.ok((select count(*) from public.comparar_avaliacoes(v_rasc, v_man2)) = 8, 'comparativo: 8 medidas');
+  perform t.ok((select string_agg(metrica, ',' order by ordem) from public.comparar_avaliacoes(v_rasc, v_man2))
+               = 'gordura_pct,musculo_esqueletico_kg,massa_gordura_kg,massa_magra_kg,peso_kg,agua_pct,tmb_kcal,gordura_visceral',
+               'comparativo: as 8 medidas na ordem da regra 186');
+  select * into r from public.comparar_avaliacoes(v_rasc, v_man2) where metrica = 'massa_gordura_kg';
+  perform t.ok(r.valor_base = 22.9 and r.valor_atual = 17 and r.variacao = -5.9 and r.aparelhos_diferentes,
+               'comparativo: base, atual e variação; InBody 270 x Tanita são aparelhos diferentes');
+  select * into r from public.comparar_avaliacoes(v_rasc, v_man2) where metrica = 'tmb_kcal';
+  perform t.ok(r.valor_base = 1281 and r.valor_atual is null and r.variacao is null, 'comparativo: medida ausente fica vazia');
+  perform t.ok((select bool_and(aparelhos_diferentes) from public.comparar_avaliacoes(v_man1, v_man2)),
+               'comparativo: exame sem aparelho conta como aparelho diferente');
+  perform t.ok((select not bool_or(aparelhos_diferentes) from public.comparar_avaliacoes(v_man2, v_man2)),
+               'comparativo: mesmo aparelho, sem aviso');
+  v_c := public.criar_rascunho_avaliacao(t.today(), 'X', null, v_ok);
+  perform t.err(format($q$ select * from public.comparar_avaliacoes(%L, %L) $q$, v_rasc, v_c), 'avaliacao_nao_encontrada');
+
+  perform t.ok((select string_agg(avaliacao_id::text, ',' order by data_exame) from public.serie_avaliacoes(v_rasc, v_man2))
+               = concat_ws(',', v_rasc, v_man1, v_man2), 'série: exames confirmados entre o base e o atual, em ordem');
+  select * into r from public.serie_avaliacoes(v_rasc, v_man2) where avaliacao_id = v_rasc;
+  perform t.ok(r.variacao_gordura_kg = 0 and r.variacao_magra_kg = 0, 'série: o base tem variação zero');
+  select * into r from public.serie_avaliacoes(v_rasc, v_man2) where avaliacao_id = v_man1;
+  perform t.ok(r.massa_gordura_kg = 20 and r.massa_magra_kg = 50 and r.variacao_gordura_kg = -2.9 and r.variacao_magra_kg = 6.8,
+               'série: valores e variação em kg desde o base');
+  perform t.ok((select count(*) from public.serie_avaliacoes(v_man1, v_man2)) = 2, 'série: começa no base escolhido');
+
+  perform t.login_uid(u_pa);
+  perform t.ok((select count(*) from public.comparar_avaliacoes(v_rasc, v_man2)) = 8
+               and (select count(*) from public.serie_avaliacoes(v_rasc, v_man2)) = 3, 'comparativo: o professor do aluno também compara');
+  perform t.login_uid(u_pb);
+  perform t.err(format($q$ select * from public.comparar_avaliacoes(%L, %L) $q$, v_rasc, v_man2), 'avaliacao_nao_encontrada');
+  perform t.ok((select count(*) from public.serie_avaliacoes(v_rasc, v_man2)) = 0, 'série: outro professor não vê nada');
+
+  -- Funções internas fora do alcance do app
+  perform t.su();
+  perform t.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                            where n.nspname = 'private' and p.proname like 'avaliacao%'
+                              and has_function_privilege('authenticated', p.oid, 'execute')),
+               'avaliações: funções internas sem EXECUTE para o app');
+
+  -- Excluir a conta apaga avaliações, medidas e uso (regras 53 e 120)
+  perform t.login_uid(u_a);
+  perform public.delete_my_account();
+  perform t.su();
+  perform t.ok(not exists (select 1 from public.avaliacoes where aluno_id = u_a)
+               and not exists (select 1 from public.avaliacao_medidas where avaliacao_id in (v_rasc, v_man1, v_man2, v_c))
+               and not exists (select 1 from public.avaliacoes_uso where aluno_id = u_a),
+               'avaliações: excluir a conta apaga exames, medidas e cota');
+end $$;

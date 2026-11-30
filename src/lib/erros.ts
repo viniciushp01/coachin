@@ -100,6 +100,21 @@ export const MENSAGENS = {
   exercise_not_in_workout: "Este exercício não está no seu treino.",
   load_invalid: "Confira a carga.",
 
+  // Avaliações físicas (regras 178 a 186)
+  limite_mensal: "Leituras do mês esgotadas. Digite os valores do exame.",
+  medidas_vazias: "Preencha pelo menos o peso.",
+  peso_obrigatorio: "Informe o peso do exame.",
+  data_exame_obrigatoria: "Informe a data do exame.",
+  data_exame_invalida: "Confira a data do exame.",
+  aparelho_invalido: "O nome do aparelho pode ter até 80 caracteres.",
+  metrica_invalida: "Uma das medidas não é reconhecida.",
+  medida_invalida: "Confira os valores destacados.",
+  medidas_inconsistentes: "Peso, gordura e massa magra não batem. Confira.",
+  avaliacao_nao_encontrada: "Não encontramos este exame.",
+  avaliacao_ja_confirmada: "Este exame já foi confirmado.",
+  unidade_nao_conferida: "Confira os valores com unidade diferente.",
+  leitura_nao_reservada: "Não deu para ler o exame. Tente de novo.",
+
   // Funções do banco sem uso no app desde 12/11/2026 (regra 169); o teste das migrations exige a
   // tradução enquanto elas existirem.
   request_already_open: "Você já pediu um treino novo.",
