@@ -72,11 +72,11 @@ function servicos(trocas: Partial<Servicos> = {}) {
       chamadas.push("texto");
       return Promise.resolve("texto do exame");
     },
-    lerExame: (_e: EntradaIA) => {
+    lerExame: () => {
       chamadas.push("ia");
       return Promise.resolve(LEITURA_REFERENCIA);
     },
-    criarRascunho: (_p: ParametrosRascunho) => {
+    criarRascunho: () => {
       chamadas.push("rascunho");
       return Promise.resolve("id-1");
     },
