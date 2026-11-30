@@ -32,7 +32,7 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_sv01pJhC2MYUnyf8LqyxeA_V7TUoq2C
 
   banco:
-    name: Banco (239 verificações no PGlite)
+    name: Banco (testes no PGlite)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
