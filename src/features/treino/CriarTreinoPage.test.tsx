@@ -1359,7 +1359,9 @@ describe("Resultado de Salvar treino (regras 75 e 150)", () => {
     await irParaFichas(u);
     await fichaCompleta(u, "Peito");
     await u.click(botao("Salvar treino"));
-    expect(await screen.findByText("Já tem um treino começando nesse dia. Escolha outra data.")).toBeVisible();
+    expect(
+      await screen.findByText("Já tem um treino começando nesse dia. Escolha outra data."),
+    ).toBeVisible();
     expect(linha("Ficha A · Peito")).toBeVisible();
   });
 
