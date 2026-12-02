@@ -14,15 +14,23 @@ const PASSOS: readonly PassoDoTreino[] = [
   "ocultos",
 ];
 
-// Criar treino (regra 73). O passo fica na URL para o "voltar" do aparelho andar um passo em vez de
-// sair do fluxo (regra 107). O rascunho fica também no aparelho (regra 162).
+type Busca = { passo?: PassoDoTreino; modo?: "agendar" };
+
+// Criar treino (regra 73) e, com `?modo=agendar`, Agendar novo treino (regras 77 e 153 (1)). O passo
+// fica na URL para o "voltar" do aparelho andar um passo em vez de sair do fluxo (regra 107). O
+// rascunho fica também no aparelho (regra 162).
 export const Route = createFileRoute("/professor_/alunos/$alunoId_/criar-treino")({
-  validateSearch: (busca: Record<string, unknown>): { passo?: PassoDoTreino } =>
-    PASSOS.includes(busca.passo as PassoDoTreino) ? { passo: busca.passo as PassoDoTreino } : {},
+  validateSearch: (busca: Record<string, unknown>): Busca => ({
+    ...(PASSOS.includes(busca.passo as PassoDoTreino)
+      ? { passo: busca.passo as PassoDoTreino }
+      : {}),
+    ...(busca.modo === "agendar" ? { modo: "agendar" as const } : {}),
+  }),
+  loaderDeps: ({ search }) => ({ modo: search.modo }),
   beforeLoad: ({ context }) => exigirDestino(context.queryClient, "/professor"),
-  loader: async ({ params }) => {
+  loader: async ({ params, deps }) => {
     const [aluno, professorId] = await Promise.all([
-      lerAlunoDoTreino(params.alunoId),
+      lerAlunoDoTreino(params.alunoId, new Date(), deps.modo ?? "criar"),
       contaAtual(),
     ]);
     if (!aluno) {
@@ -38,14 +46,15 @@ export const Route = createFileRoute("/professor_/alunos/$alunoId_/criar-treino"
   shouldReload: ({ cause }) => cause !== "stay",
   component: function CriarTreino() {
     const { aluno, professorId } = Route.useLoaderData();
-    const { passo = "dados" } = Route.useSearch();
+    const { passo = "dados", modo } = Route.useSearch();
     const navegar = Route.useNavigate();
     const router = useRouter();
     return (
       <CriarTreinoPage
         aluno={aluno}
+        modo={modo}
         passo={passo}
-        irPara={(proximo) => void navegar({ search: { passo: proximo } })}
+        irPara={(proximo) => void navegar({ search: { passo: proximo, modo } })}
         voltar={() => router.history.back({ ignoreBlocker: true })}
         guardarNoAparelho={
           professorId
@@ -53,7 +62,7 @@ export const Route = createFileRoute("/professor_/alunos/$alunoId_/criar-treino"
                 professorId,
                 abrirCaminho: async (passos) => {
                   // Um de cada vez: o histórico junta num só os que chegam no mesmo instante.
-                  for (const proximo of passos) await navegar({ search: { passo: proximo } });
+                  for (const proximo of passos) await navegar({ search: { passo: proximo, modo } });
                 },
               }
             : undefined

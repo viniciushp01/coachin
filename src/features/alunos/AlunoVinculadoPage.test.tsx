@@ -1,16 +1,34 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render as renderizar, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/ui";
 import { AlunoVinculadoPage } from "./AlunoVinculadoPage";
 import type { AlunoVinculado } from "./alunoVinculado";
 
 const navegar = vi.fn();
+const invalidar = vi.fn();
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   useNavigate: () => navegar,
+  useRouter: () => ({ invalidate: invalidar }),
 }));
+const rpc = vi.fn();
+vi.mock("@/lib/rpc", () => ({ rpc: (...args: unknown[]) => rpc(...args) }));
+
+// O jsdom não implementa o <dialog> modal: abrir e fechar só mudam o atributo `open`.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.open = false;
+};
+
+const render = (tela: ReactElement) => renderizar(<ToastProvider>{tela}</ToastProvider>);
+
+const AGENDADO = { id: "w2", nome: "Hipertrofia · Fase 3", inicio: "2026-12-01" };
 
 // Figma "Professor · Acompanhar", Aluno · 1 Resumo.
 const comTreino: AlunoVinculado = {
@@ -25,7 +43,7 @@ const comTreino: AlunoVinculado = {
     inicio: "05/10",
     fim: "29/11",
   },
-  agendado: false,
+  agendado: null,
   acoes: ["editar", "agendar"],
   perfilAtualizadoEm: "2026-10-20",
   treinosAnteriores: 2,
@@ -38,14 +56,18 @@ const semTreino: AlunoVinculado = {
   nome: "Carla Mendes",
   status: "sem_treino",
   treino: null,
-  agendado: false,
+  agendado: null,
   acoes: ["criar"],
   perfilAtualizadoEm: "2026-09-02",
   treinosAnteriores: 1,
   ultimaAvaliacao: null,
 };
 
-beforeEach(() => navegar.mockReset());
+beforeEach(() => {
+  navegar.mockReset();
+  invalidar.mockReset();
+  rpc.mockReset();
+});
 afterEach(cleanup);
 
 describe("Tela do aluno vinculado (regras 5, 10, 68, 114 e 144)", () => {
@@ -91,8 +113,59 @@ describe("Tela do aluno vinculado (regras 5, 10, 68, 114 e 144)", () => {
   });
 
   it('sem treino ativo e com agendado: sem o aviso "Sem treino ativo" (regra 152 (4))', () => {
-    render(<AlunoVinculadoPage aluno={{ ...semTreino, agendado: true, acoes: [] }} />);
+    render(<AlunoVinculadoPage aluno={{ ...semTreino, agendado: AGENDADO, acoes: [] }} />);
     expect(screen.queryByText("Sem treino ativo")).not.toBeInTheDocument();
+    expect(screen.getByText("Próximo treino agendado")).toBeVisible();
+  });
+});
+
+describe("Treino agendado (regras 75, 106, 118 e 152)", () => {
+  const comAgendado: AlunoVinculado = { ...comTreino, agendado: AGENDADO, acoes: ["editar"] };
+
+  it("o aviso aparece e Agendar novo treino some", () => {
+    render(<AlunoVinculadoPage aluno={comAgendado} />);
+    expect(screen.getByText("Próximo treino agendado")).toBeVisible();
+    expect(
+      screen.getByText("Hipertrofia · Fase 3 começa em 01/12. Só você vê até lá."),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Agendar novo treino" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Editar treino" })).toBeVisible();
+  });
+
+  it("Alterar treino agendado abre a montagem do agendado", async () => {
+    render(<AlunoVinculadoPage aluno={comAgendado} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Alterar treino agendado" }));
+    expect(navegar).toHaveBeenCalledWith({
+      to: "/professor/alunos/$alunoId/alterar-agendado",
+      params: { alunoId: "a1" },
+    });
+  });
+
+  it("Cancelar agendamento pergunta; Manter não cancela", async () => {
+    const u = userEvent.setup();
+    render(<AlunoVinculadoPage aluno={comAgendado} />);
+    await u.click(screen.getByRole("button", { name: "Cancelar agendamento" }));
+    const folha = screen.getByRole("dialog", { name: "Cancelar o treino agendado?" });
+    expect(within(folha).getByText("O treino atual continua ativo.")).toBeVisible();
+    await u.click(within(folha).getByRole("button", { name: "Manter agendamento" }));
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("Cancelar agendamento confirma, chama o servidor e relê a tela", async () => {
+    const u = userEvent.setup();
+    render(<AlunoVinculadoPage aluno={comAgendado} />);
+    await u.click(screen.getByRole("button", { name: "Cancelar agendamento" }));
+    const folha = screen.getByRole("dialog", { name: "Cancelar o treino agendado?" });
+    await u.click(within(folha).getByRole("button", { name: "Cancelar agendamento" }));
+    expect(rpc).toHaveBeenCalledWith("cancel_scheduled_workout", { p_workout_id: "w2" });
+    expect(invalidar).toHaveBeenCalled();
+  });
+
+  it("sem treino atual, a folha não fala do atual (regra 152 (4))", async () => {
+    const u = userEvent.setup();
+    render(<AlunoVinculadoPage aluno={{ ...semTreino, agendado: AGENDADO, acoes: [] }} />);
+    await u.click(screen.getByRole("button", { name: "Cancelar agendamento" }));
+    expect(screen.queryByText("O treino atual continua ativo.")).not.toBeInTheDocument();
   });
 
   it("nome longo trunca em 1 linha (regra 114), no título e no cartão", () => {
@@ -156,10 +229,15 @@ describe("Atalhos de acompanhamento (regra 68; fatia 7a)", () => {
 });
 
 describe("Rodapé: o botão só aparece quando o destino existe", () => {
-  it("agendar ainda não tem destino, e nada aparece desabilitado", () => {
+  it("com treino ativo no meio: Agendar novo treino abre a montagem no modo agendar (#97)", async () => {
     render(<AlunoVinculadoPage aluno={comTreino} />);
     expect(screen.getByRole("button", { name: "Editar treino" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Agendar novo treino" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Agendar novo treino" }));
+    expect(navegar).toHaveBeenCalledWith({
+      to: "/professor/alunos/$alunoId/criar-treino",
+      params: { alunoId: comTreino.id },
+      search: { modo: "agendar" },
+    });
   });
 
   it("Editar treino abre o treino ativo (#96)", async () => {

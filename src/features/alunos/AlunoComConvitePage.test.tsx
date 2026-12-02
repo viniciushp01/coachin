@@ -12,6 +12,7 @@ const navegar = vi.fn();
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   useNavigate: () => navegar,
+  useRouter: () => ({ invalidate: vi.fn() }),
 }));
 const rpc = vi.fn();
 vi.mock("@/lib/rpc", () => ({ rpc: (...args: unknown[]) => rpc(...args) }));
@@ -256,7 +257,7 @@ describe("Treino montado antes do aceite (regras 122 e 153)", () => {
   };
 
   it("sem treino: Criar treino em contorno, e o laranja continua sendo Reenviar convite", async () => {
-    const u = abrir({ ...pendente, treino: { cartao: null, agendado: false, acoes: ["criar"] } });
+    const u = abrir({ ...pendente, treino: { cartao: null, agendado: null, acoes: ["criar"] } });
     expect(screen.queryByText("Treino salvo")).not.toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Criar treino" }));
     expect(navegar).toHaveBeenCalledWith({
@@ -269,26 +270,48 @@ describe("Treino montado antes do aceite (regras 122 e 153)", () => {
   it("com treino: cartão Treino salvo e Editar treino", async () => {
     const u = abrir({
       ...pendente,
-      treino: { cartao, agendado: false, acoes: ["editar", "agendar"] },
+      treino: { cartao, agendado: null, acoes: ["editar", "agendar"] },
     });
     expect(screen.getByText("Treino salvo")).toBeVisible();
     expect(screen.getByText("Hipertrofia · Fase 3")).toBeVisible();
     expect(screen.getByText("8 semanas")).toBeVisible();
     expect(screen.getByText("treinos feitos")).toBeVisible();
-    // "Agendar novo treino" é o #97, adiado: sem botão.
-    expect(screen.queryByRole("button", { name: "Agendar novo treino" })).not.toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Editar treino" }));
     expect(navegar).toHaveBeenCalledWith({
       to: "/professor/alunos/$alunoId/editar-treino",
       params: { alunoId: "s1" },
     });
+    // #97: agendar em contorno, no modo agendar.
+    const agendar = screen.getByRole("button", { name: "Agendar novo treino" });
+    expect(agendar).not.toHaveClass("bg-bg-brand");
+    await u.click(agendar);
+    expect(navegar).toHaveBeenCalledWith({
+      to: "/professor/alunos/$alunoId/criar-treino",
+      params: { alunoId: "s1" },
+      search: { modo: "agendar" },
+    });
+  });
+
+  it("com agendado: o aviso aparece e Agendar novo treino some", () => {
+    abrir({
+      ...pendente,
+      treino: {
+        cartao,
+        agendado: { id: "w2", nome: "Fase 4", inicio: "2026-12-30" },
+        acoes: ["editar"],
+      },
+    });
+    expect(screen.getByText("Próximo treino agendado")).toBeVisible();
+    expect(screen.getByText("Fase 4 começa em 30/12. Só você vê até lá.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Alterar treino agendado" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Agendar novo treino" })).not.toBeInTheDocument();
   });
 
   it("vale também para o convite recusado", () => {
     abrir({
       ...pendente,
       convite: { ...pendente.convite, status: "declined", declined_at: "2026-10-28T12:00:00Z" },
-      treino: { cartao: null, agendado: false, acoes: ["criar"] },
+      treino: { cartao: null, agendado: null, acoes: ["criar"] },
     });
     expect(screen.getByRole("button", { name: "Criar treino" })).toBeVisible();
   });
@@ -303,7 +326,7 @@ describe("Aluno sem convite (regra 164)", () => {
   };
 
   it("chip neutro, o aviso de convite não enviado, Enviar convite (laranja) e Criar treino", async () => {
-    const u = abrir({ ...semConvite, treino: { cartao: null, agendado: false, acoes: ["criar"] } });
+    const u = abrir({ ...semConvite, treino: { cartao: null, agendado: null, acoes: ["criar"] } });
     expect(screen.getByRole("heading", { name: "Rafael Torres" })).toBeVisible();
     expect(screen.getByText("Sem convite")).toBeVisible();
     expect(screen.getByText("rafael@exemplo.com")).toBeVisible();
@@ -324,7 +347,7 @@ describe("Aluno sem convite (regra 164)", () => {
     });
   });
 
-  it("com treino: cartão Treino salvo e Editar treino", () => {
+  it("com treino: cartão Treino salvo, Editar treino e Agendar novo treino (#97)", () => {
     abrir({
       ...semConvite,
       treino: {
@@ -336,13 +359,13 @@ describe("Aluno sem convite (regra 164)", () => {
           inicio: "03/11",
           fim: "28/12",
         },
-        agendado: false,
+        agendado: null,
         acoes: ["editar", "agendar"],
       },
     });
     expect(screen.getByText("Treino salvo")).toBeVisible();
     expect(screen.getByRole("button", { name: "Editar treino" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Agendar novo treino" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Agendar novo treino" })).toBeVisible();
   });
 
   it('com e-mail: "Enviar convite" gera o primeiro convite e abre "Convite gerado", sem enviar sozinho', async () => {

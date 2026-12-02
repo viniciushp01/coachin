@@ -116,4 +116,33 @@ describe("lerTreinoParaEditar", () => {
     respostas.workout_days = { error: { message: "forbidden" } };
     await expect(lerTreinoParaEditar("a1")).rejects.toMatchObject({ codigo: "forbidden" });
   });
+
+  describe("o agendado (regras 118 e 152 (3))", () => {
+    it("lê o agendado e o fim do ativo, para a confirmação da troca (regra 187)", async () => {
+      respostas.teacher_student_list = {
+        data: {
+          ...VINCULO,
+          scheduled_workout_id: "w2",
+          current_end_date: "2026-11-29",
+          current_concluded: false,
+        },
+      };
+      const lido = await lerTreinoParaEditar("a1", new Date(), "agendado");
+      expect(lido?.treino.id).toBe("w2");
+      expect(lido?.aluno.treinoAtual).toEqual({ fim: "2026-11-29", concluido: false });
+    });
+
+    it("só com agendado, sem treino ativo, também altera", async () => {
+      respostas.teacher_student_list = {
+        data: { ...VINCULO, current_workout_id: null, scheduled_workout_id: "w2" },
+      };
+      const lido = await lerTreinoParaEditar("a1", new Date(), "agendado");
+      expect(lido?.treino.id).toBe("w2");
+      expect(lido?.aluno).toMatchObject({ temTreinoAtual: false, treinoAtual: null });
+    });
+
+    it("sem agendado: nulo", async () => {
+      expect(await lerTreinoParaEditar("a1", new Date(), "agendado")).toBeNull();
+    });
+  });
 });

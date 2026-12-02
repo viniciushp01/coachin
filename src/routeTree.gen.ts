@@ -40,6 +40,7 @@ import { Route as AlunoProgressaoExercicioIdRouteImport } from './routes/aluno_.
 import { Route as ProfessorAlunosAlunoIdRouteImport } from './routes/professor_.alunos.$alunoId'
 import { Route as AlunoPerfilAvaliacoesAvaliacaoIdRouteImport } from './routes/aluno_.perfil_.avaliacoes_.$avaliacaoId'
 import { Route as AlunoPerfilAvaliacoesDigitarRouteImport } from './routes/aluno_.perfil_.avaliacoes_.digitar'
+import { Route as ProfessorAlunosAlunoIdAlterarAgendadoRouteImport } from './routes/professor_.alunos.$alunoId_.alterar-agendado'
 import { Route as ProfessorAlunosAlunoIdAvaliacoesRouteImport } from './routes/professor_.alunos.$alunoId_.avaliacoes'
 import { Route as ProfessorAlunosAlunoIdCalendarioRouteImport } from './routes/professor_.alunos.$alunoId_.calendario'
 import { Route as ProfessorAlunosAlunoIdCriarTreinoRouteImport } from './routes/professor_.alunos.$alunoId_.criar-treino'
@@ -211,6 +212,12 @@ const AlunoPerfilAvaliacoesDigitarRoute =
     path: '/aluno/perfil/avaliacoes/digitar',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ProfessorAlunosAlunoIdAlterarAgendadoRoute =
+  ProfessorAlunosAlunoIdAlterarAgendadoRouteImport.update({
+    id: '/professor_/alunos/$alunoId_/alterar-agendado',
+    path: '/professor/alunos/$alunoId/alterar-agendado',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ProfessorAlunosAlunoIdAvaliacoesRoute =
   ProfessorAlunosAlunoIdAvaliacoesRouteImport.update({
     id: '/professor_/alunos/$alunoId_/avaliacoes',
@@ -316,6 +323,7 @@ export interface FileRoutesByFullPath {
   '/professor/alunos/$alunoId': typeof ProfessorAlunosAlunoIdRoute
   '/aluno/perfil/avaliacoes/$avaliacaoId': typeof AlunoPerfilAvaliacoesAvaliacaoIdRoute
   '/aluno/perfil/avaliacoes/digitar': typeof AlunoPerfilAvaliacoesDigitarRoute
+  '/professor/alunos/$alunoId/alterar-agendado': typeof ProfessorAlunosAlunoIdAlterarAgendadoRoute
   '/professor/alunos/$alunoId/avaliacoes': typeof ProfessorAlunosAlunoIdAvaliacoesRoute
   '/professor/alunos/$alunoId/calendario': typeof ProfessorAlunosAlunoIdCalendarioRoute
   '/professor/alunos/$alunoId/criar-treino': typeof ProfessorAlunosAlunoIdCriarTreinoRoute
@@ -361,6 +369,7 @@ export interface FileRoutesByTo {
   '/professor/alunos/$alunoId': typeof ProfessorAlunosAlunoIdRoute
   '/aluno/perfil/avaliacoes/$avaliacaoId': typeof AlunoPerfilAvaliacoesAvaliacaoIdRoute
   '/aluno/perfil/avaliacoes/digitar': typeof AlunoPerfilAvaliacoesDigitarRoute
+  '/professor/alunos/$alunoId/alterar-agendado': typeof ProfessorAlunosAlunoIdAlterarAgendadoRoute
   '/professor/alunos/$alunoId/avaliacoes': typeof ProfessorAlunosAlunoIdAvaliacoesRoute
   '/professor/alunos/$alunoId/calendario': typeof ProfessorAlunosAlunoIdCalendarioRoute
   '/professor/alunos/$alunoId/criar-treino': typeof ProfessorAlunosAlunoIdCriarTreinoRoute
@@ -407,6 +416,7 @@ export interface FileRoutesById {
   '/professor_/alunos/$alunoId': typeof ProfessorAlunosAlunoIdRoute
   '/aluno_/perfil_/avaliacoes_/$avaliacaoId': typeof AlunoPerfilAvaliacoesAvaliacaoIdRoute
   '/aluno_/perfil_/avaliacoes_/digitar': typeof AlunoPerfilAvaliacoesDigitarRoute
+  '/professor_/alunos/$alunoId_/alterar-agendado': typeof ProfessorAlunosAlunoIdAlterarAgendadoRoute
   '/professor_/alunos/$alunoId_/avaliacoes': typeof ProfessorAlunosAlunoIdAvaliacoesRoute
   '/professor_/alunos/$alunoId_/calendario': typeof ProfessorAlunosAlunoIdCalendarioRoute
   '/professor_/alunos/$alunoId_/criar-treino': typeof ProfessorAlunosAlunoIdCriarTreinoRoute
@@ -454,6 +464,7 @@ export interface FileRouteTypes {
     | '/professor/alunos/$alunoId'
     | '/aluno/perfil/avaliacoes/$avaliacaoId'
     | '/aluno/perfil/avaliacoes/digitar'
+    | '/professor/alunos/$alunoId/alterar-agendado'
     | '/professor/alunos/$alunoId/avaliacoes'
     | '/professor/alunos/$alunoId/calendario'
     | '/professor/alunos/$alunoId/criar-treino'
@@ -499,6 +510,7 @@ export interface FileRouteTypes {
     | '/professor/alunos/$alunoId'
     | '/aluno/perfil/avaliacoes/$avaliacaoId'
     | '/aluno/perfil/avaliacoes/digitar'
+    | '/professor/alunos/$alunoId/alterar-agendado'
     | '/professor/alunos/$alunoId/avaliacoes'
     | '/professor/alunos/$alunoId/calendario'
     | '/professor/alunos/$alunoId/criar-treino'
@@ -544,6 +556,7 @@ export interface FileRouteTypes {
     | '/professor_/alunos/$alunoId'
     | '/aluno_/perfil_/avaliacoes_/$avaliacaoId'
     | '/aluno_/perfil_/avaliacoes_/digitar'
+    | '/professor_/alunos/$alunoId_/alterar-agendado'
     | '/professor_/alunos/$alunoId_/avaliacoes'
     | '/professor_/alunos/$alunoId_/calendario'
     | '/professor_/alunos/$alunoId_/criar-treino'
@@ -590,6 +603,7 @@ export interface RootRouteChildren {
   ProfessorAlunosAlunoIdRoute: typeof ProfessorAlunosAlunoIdRoute
   AlunoPerfilAvaliacoesAvaliacaoIdRoute: typeof AlunoPerfilAvaliacoesAvaliacaoIdRoute
   AlunoPerfilAvaliacoesDigitarRoute: typeof AlunoPerfilAvaliacoesDigitarRoute
+  ProfessorAlunosAlunoIdAlterarAgendadoRoute: typeof ProfessorAlunosAlunoIdAlterarAgendadoRoute
   ProfessorAlunosAlunoIdAvaliacoesRoute: typeof ProfessorAlunosAlunoIdAvaliacoesRoute
   ProfessorAlunosAlunoIdCalendarioRoute: typeof ProfessorAlunosAlunoIdCalendarioRoute
   ProfessorAlunosAlunoIdCriarTreinoRoute: typeof ProfessorAlunosAlunoIdCriarTreinoRoute
@@ -823,6 +837,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AlunoPerfilAvaliacoesDigitarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/professor_/alunos/$alunoId_/alterar-agendado': {
+      id: '/professor_/alunos/$alunoId_/alterar-agendado'
+      path: '/professor/alunos/$alunoId/alterar-agendado'
+      fullPath: '/professor/alunos/$alunoId/alterar-agendado'
+      preLoaderRoute: typeof ProfessorAlunosAlunoIdAlterarAgendadoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/professor_/alunos/$alunoId_/avaliacoes': {
       id: '/professor_/alunos/$alunoId_/avaliacoes'
       path: '/professor/alunos/$alunoId/avaliacoes'
@@ -942,6 +963,8 @@ const rootRouteChildren: RootRouteChildren = {
   ProfessorAlunosAlunoIdRoute: ProfessorAlunosAlunoIdRoute,
   AlunoPerfilAvaliacoesAvaliacaoIdRoute: AlunoPerfilAvaliacoesAvaliacaoIdRoute,
   AlunoPerfilAvaliacoesDigitarRoute: AlunoPerfilAvaliacoesDigitarRoute,
+  ProfessorAlunosAlunoIdAlterarAgendadoRoute:
+    ProfessorAlunosAlunoIdAlterarAgendadoRoute,
   ProfessorAlunosAlunoIdAvaliacoesRoute: ProfessorAlunosAlunoIdAvaliacoesRoute,
   ProfessorAlunosAlunoIdCalendarioRoute: ProfessorAlunosAlunoIdCalendarioRoute,
   ProfessorAlunosAlunoIdCriarTreinoRoute:

@@ -1,6 +1,6 @@
 import type { Database } from "@db/database.types";
 import type { TomChip } from "@/ui";
-import type { AcaoDoRodape, TreinoDoCartao } from "./alunoVinculado";
+import type { AcaoDoRodape, TreinoAgendado, TreinoDoCartao } from "./alunoVinculado";
 
 /** As colunas do convite que a visão do professor usa (leitura com a RLS dele). */
 export const COLUNAS_DO_CONVITE = "id, status, expires_at, created_at, declined_at, email_sent_at";
@@ -78,7 +78,7 @@ export function dataCurta(iso: string): string {
 
 export type TreinoDoAlunoComConvite = {
   cartao: TreinoDoCartao | null;
-  agendado: boolean;
+  agendado: TreinoAgendado | null;
   acoes: AcaoDoRodape[];
 };
 

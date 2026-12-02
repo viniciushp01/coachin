@@ -185,17 +185,20 @@ function Caminho({
   treino,
   professorId,
   urlEm,
+  modo,
 }: {
   aluno: AlunoDoTreino;
   treino?: TreinoParaEditar;
   professorId?: string;
   urlEm?: PassoDoTreino;
+  modo?: "agendar" | "alterar";
 }) {
   const [pilha, setPilha] = useState<PassoDoTreino[]>([urlEm ?? (treino ? "fichas" : "dados")]);
   return (
     <CriarTreinoPage
       aluno={aluno}
       treino={treino}
+      modo={modo}
       passo={pilha.at(-1)!}
       irPara={(passo) => setPilha((p) => [...p, passo])}
       voltar={() => setPilha((p) => p.slice(0, -1))}
@@ -1356,7 +1359,9 @@ describe("Resultado de Salvar treino (regras 75 e 150)", () => {
     await irParaFichas(u);
     await fichaCompleta(u, "Peito");
     await u.click(botao("Salvar treino"));
-    expect(await screen.findByText("Já existe um treino com essa data de início.")).toBeVisible();
+    expect(
+      await screen.findByText("Já tem um treino começando nesse dia. Escolha outra data."),
+    ).toBeVisible();
     expect(linha("Ficha A · Peito")).toBeVisible();
   });
 
@@ -1807,5 +1812,198 @@ describe("Aviso ao recarregar ou fechar a aba (regra 161)", () => {
       </ToastProvider>,
     );
     expect(avisa()).toBe(false);
+  });
+});
+
+describe("Agendar novo treino com treino ativo (regras 77, 152 (2) e 187)", () => {
+  // Hoje 29/10; o treino atual vai até 15/11.
+  const COM_ATUAL: AlunoDoTreino = {
+    ...JULIANA,
+    treinoAtual: { fim: "2026-11-15", concluido: false },
+  };
+  const folhaDaTroca = (titulo: string) => screen.getByRole("dialog", { name: titulo });
+  const semFolhaDaTroca = () =>
+    expect(screen.queryByRole("dialog", { name: /^Trocar o treino/ })).not.toBeInTheDocument();
+
+  function abrirAgendar(aluno = COM_ATUAL) {
+    render(
+      <ToastProvider>
+        <Caminho aluno={aluno} modo="agendar" />
+      </ToastProvider>,
+    );
+    return userEvent.setup();
+  }
+
+  async function mudarInicio(u: UserEvent, atual: string, dia: string, mes = "novembro") {
+    await u.click(botao(`Início: ${atual}`));
+    if (mes === "outubro" && !atual.endsWith("/10/2026")) await u.click(botao("Mês anterior"));
+    await u.click(botao(`${dia} de ${mes} de 2026`));
+    await u.click(botao("Confirmar início"));
+  }
+
+  async function montar(u: UserEvent) {
+    await irParaFichas(u);
+    await fichaCompleta(u, "Peito");
+  }
+
+  it("título Agendar novo treino e início no dia seguinte ao fim do atual", () => {
+    abrirAgendar();
+    expect(screen.getByRole("heading", { name: "Agendar novo treino" })).toBeVisible();
+    expect(botao("Início: 16/11/2026")).toBeVisible();
+    expect(
+      screen.getByText("Fica agendado. Só você vê até 16/11, e pode alterar ou cancelar antes."),
+    ).toBeVisible();
+  });
+
+  it("treino atual concluído: início amanhã", () => {
+    abrirAgendar({ ...COM_ATUAL, treinoAtual: { fim: "2026-10-20", concluido: true } });
+    expect(botao("Início: 30/10/2026")).toBeVisible();
+  });
+
+  it("início depois do fim: agenda sem perguntar", async () => {
+    const u = abrirAgendar();
+    await montar(u);
+    await u.click(botao("Agendar treino"));
+    expect(await screen.findByRole("heading", { name: "Treino agendado" })).toBeVisible();
+    expect(chamadasDeSalvar()).toHaveLength(1);
+    semFolhaDaTroca();
+  });
+
+  it("início antes do fim e depois de hoje: pergunta e só agenda ao confirmar", async () => {
+    const u = abrirAgendar();
+    await mudarInicio(u, "16/11/2026", "10");
+    await montar(u);
+    await u.click(botao("Agendar treino"));
+    const folha = folhaDaTroca("Trocar o treino antes do fim?");
+    expect(
+      within(folha).getByText(
+        "O treino atual de Juliana ainda vai até 15/11. O novo começa em 10/11 e substitui o atual nessa data.",
+      ),
+    ).toBeVisible();
+    expect(chamadasDeSalvar()).toHaveLength(0);
+    await u.click(within(folha).getByRole("button", { name: "Agendar mesmo assim" }));
+    expect(await screen.findByRole("heading", { name: "Treino agendado" })).toBeVisible();
+    expect(chamadasDeSalvar()).toHaveLength(1);
+    expect(chamadasDeSalvar()[0]![1]).toMatchObject({ p_data: { start_date: "2026-11-10" } });
+  });
+
+  it("início hoje: pergunta trocar agora e só ativa ao confirmar", async () => {
+    const u = abrirAgendar();
+    await mudarInicio(u, "16/11/2026", "29", "outubro");
+    await montar(u);
+    await u.click(botao("Salvar treino"));
+    const folha = folhaDaTroca("Trocar o treino agora?");
+    expect(
+      within(folha).getByText(
+        "O treino atual de Juliana vai para o Histórico agora e o novo já fica ativo.",
+      ),
+    ).toBeVisible();
+    expect(chamadasDeSalvar()).toHaveLength(0);
+    await u.click(within(folha).getByRole("button", { name: "Trocar agora" }));
+    expect(await screen.findByRole("heading", { name: "Treino salvo" })).toBeVisible();
+    expect(chamadasDeSalvar()[0]![1]).toMatchObject({ p_data: { start_date: "2026-10-29" } });
+  });
+
+  it("Voltar e mudar a data não salva nada e volta para Dados", async () => {
+    const u = abrirAgendar();
+    await mudarInicio(u, "16/11/2026", "10");
+    await montar(u);
+    await u.click(botao("Agendar treino"));
+    await u.click(
+      within(folhaDaTroca("Trocar o treino antes do fim?")).getByRole("button", {
+        name: "Voltar e mudar a data",
+      }),
+    );
+    expect(chamadasDeSalvar()).toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "Agendar novo treino" })).toBeVisible();
+    expect(botao("Início: 10/11/2026")).toBeVisible();
+  });
+
+  it("treino atual concluído: início hoje salva sem perguntar", async () => {
+    const u = abrirAgendar({ ...COM_ATUAL, treinoAtual: { fim: "2026-10-20", concluido: true } });
+    await mudarInicio(u, "30/10/2026", "29", "outubro");
+    await montar(u);
+    await u.click(botao("Salvar treino"));
+    expect(await screen.findByRole("heading", { name: "Treino salvo" })).toBeVisible();
+    expect(chamadasDeSalvar()).toHaveLength(1);
+  });
+
+  it("convite pendente: o aviso fica em Dados e a folha aparece só ao salvar", async () => {
+    const u = abrirAgendar({ ...COM_ATUAL, convite: "pendente" });
+    await mudarInicio(u, "16/11/2026", "29", "outubro");
+    expect(screen.getByText("Juliana ainda não aceitou o convite")).toBeVisible();
+    semFolhaDaTroca();
+    await montar(u);
+    await u.click(botao("Salvar treino"));
+    await u.click(
+      within(folhaDaTroca("Trocar o treino agora?")).getByRole("button", { name: "Trocar agora" }),
+    );
+    expect(await screen.findByRole("heading", { name: "Treino salvo" })).toBeVisible();
+  });
+});
+
+describe("Alterar treino agendado (regras 75, 118, 152 (3) e 187)", () => {
+  const supino = novoExercicio(
+    { id: "ex-supino", nome: "Supino reto", medida: "reps" },
+    { series: 4, reps: "10", descanso: 90, observacao: "" },
+  );
+  const agendado = (): TreinoParaEditar => ({
+    id: "w2",
+    rascunho: {
+      ...criarRascunho("2026-11-20"),
+      nome: "Fase 3",
+      letrasUsadas: 1,
+      fichas: [{ id: "d-a", letra: "A", nome: "Peito", exercicios: [supino] }],
+    },
+  });
+  const COM_ATUAL: AlunoDoTreino = {
+    ...JULIANA,
+    treinoAtual: { fim: "2026-11-15", concluido: false },
+  };
+
+  function abrirAlterar() {
+    render(
+      <ToastProvider>
+        <Caminho aluno={COM_ATUAL} treino={agendado()} modo="alterar" />
+      </ToastProvider>,
+    );
+    return userEvent.setup();
+  }
+
+  it("abre nas fichas com a linha Dados do treino e Salvar alterações", () => {
+    abrirAlterar();
+    expect(screen.getByRole("heading", { name: "Alterar treino agendado" })).toBeVisible();
+    expect(
+      screen.getByText("Para Juliana Costa. Só você vê este treino até 20/11, quando ele começa."),
+    ).toBeVisible();
+    expect(linha("Dados do treino")).toBeVisible();
+    expect(botao("Salvar alterações")).toBeVisible();
+  });
+
+  it("mantendo a data depois do fim: salva o mesmo treino sem perguntar", async () => {
+    salvar = () => "w2";
+    const u = abrirAlterar();
+    await u.click(botao("Salvar alterações"));
+    await screen.findByText("Alterações salvas.");
+    expect(chamadasDeSalvar()[0]![1]).toMatchObject({ p_workout_id: "w2" });
+  });
+
+  it("nova data antes do fim: pergunta antes de salvar", async () => {
+    salvar = () => "w2";
+    const u = abrirAlterar();
+    await u.click(linha("Dados do treino"));
+    expect(screen.getByRole("heading", { name: "Alterar treino agendado" })).toBeVisible();
+    await u.click(botao("Início: 20/11/2026"));
+    await u.click(botao("10 de novembro de 2026"));
+    await u.click(botao("Confirmar início"));
+    await u.click(botao("Salvar alterações"));
+    const folha = screen.getByRole("dialog", { name: "Trocar o treino antes do fim?" });
+    expect(chamadasDeSalvar()).toHaveLength(0);
+    await u.click(within(folha).getByRole("button", { name: "Agendar mesmo assim" }));
+    await screen.findByText("Alterações salvas.");
+    expect(chamadasDeSalvar()[0]![1]).toMatchObject({
+      p_workout_id: "w2",
+      p_data: { start_date: "2026-11-10" },
+    });
   });
 });

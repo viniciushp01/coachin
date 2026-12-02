@@ -28,12 +28,15 @@ export type TreinoDoCartao = {
   fim: string;
 };
 
+/** O treino agendado, que só o professor vê até começar (regras 2 e 75). */
+export type TreinoAgendado = { id: string; nome: string; inicio: string };
+
 export type AlunoVinculado = {
   id: string;
   nome: string;
   status: StatusDoAluno;
   treino: TreinoDoCartao | null;
-  agendado: boolean;
+  agendado: TreinoAgendado | null;
   acoes: AcaoDoRodape[];
   /** Dia da última atualização do perfil ("aaaa-mm-dd", fuso do aluno); nulo se ainda não preencheu. */
   perfilAtualizadoEm: string | null;
@@ -74,7 +77,7 @@ export async function lerTelaDoAluno(
   const resposta = await supabase
     .from("teacher_student_list")
     .select(
-      "student_id, user_id, name, link_status, list_status, current_workout_id, current_workout_name, current_start_date, current_end_date, current_concluded, scheduled_workout_id",
+      "student_id, user_id, name, link_status, list_status, current_workout_id, current_workout_name, current_start_date, current_end_date, current_concluded, scheduled_workout_id, scheduled_start_date",
     )
     .eq("student_id", alunoId)
     .neq("link_status", "archived")
@@ -89,7 +92,7 @@ export async function lerTelaDoAluno(
     if (!dados) return null;
     // O treino montado antes do aceite aparece abaixo do convite (regras 122 e 153).
     const { cartao, agendado } = await lerCartaoDoTreino(aluno, agora, true);
-    const acoes = acoesDoRodape({ ativo: cartao !== null, agendado });
+    const acoes = acoesDoRodape({ ativo: cartao !== null, agendado: agendado !== null });
     return { tela: "convite", dados: { ...dados, treino: { cartao, agendado, acoes } } };
   }
 
@@ -105,7 +108,7 @@ export async function lerTelaDoAluno(
       status: aluno.list_status as StatusDoAluno,
       treino,
       agendado,
-      acoes: acoesDoRodape({ ativo: treino !== null, agendado }),
+      acoes: acoesDoRodape({ ativo: treino !== null, agendado: agendado !== null }),
       perfilAtualizadoEm,
       treinosAnteriores,
       ultimaAvaliacao,
@@ -167,10 +170,20 @@ type LinhaDoTreino = {
   current_end_date: string | null;
   current_concluded: boolean | null;
   scheduled_workout_id: string | null;
+  scheduled_start_date?: string | null;
 };
 
+/** Nome e início do agendado, para o aviso "Próximo treino agendado" (regra 75). */
+async function lerAgendado(aluno: LinhaDoTreino): Promise<TreinoAgendado | null> {
+  const { scheduled_workout_id: id, scheduled_start_date: inicio } = aluno;
+  if (!id || !inicio) return null;
+  const treino = await supabase.from("workouts").select("name").eq("id", id).maybeSingle();
+  if (treino.error) throw erroDaResposta(treino.error);
+  return { id, nome: treino.data?.name ?? "", inicio };
+}
+
 /**
- * O cartão do treino ativo e se há um agendado. Antes do aceite não há conta, então não há fuso
+ * O cartão do treino ativo e o agendado, se houver. Antes do aceite não há conta, então não há fuso
  * (vale São Paulo, regra 122) nem treino feito (marcação só depois do aceite, regra 79).
  */
 async function lerCartaoDoTreino(
@@ -180,7 +193,7 @@ async function lerCartaoDoTreino(
   fuso: string | null = null,
 ) {
   const { current_workout_id: treinoId, current_start_date: inicio, current_end_date: fim } = aluno;
-  const agendado = aluno.scheduled_workout_id !== null;
+  const agendado = await lerAgendado(aluno);
   let cartao: TreinoDoCartao | null = null;
   if (treinoId && inicio && fim) {
     const feitos = semConta ? 0 : await contarTreinosFeitos(treinoId);

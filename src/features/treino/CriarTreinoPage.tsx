@@ -13,9 +13,11 @@ import { FichasDoTreino } from "./FichasDoTreino";
 import { FolhaContinuar } from "./FolhaContinuar";
 import { FolhaDescartar } from "./FolhaDescartar";
 import { FolhaRemoverFicha } from "./FolhaRemoverFicha";
+import { FolhaTrocarTreino } from "./FolhaTrocarTreino";
 import type { Medida } from "./medida";
 import {
   criarRascunho,
+  diaEMes,
   fichaComMedida,
   fichaMudou,
   letraDaFichaAberta,
@@ -43,6 +45,7 @@ import {
   type PassoGuardado,
 } from "./rascunhoGuardado";
 import type { TreinoParaEditar } from "./treinoParaEditar";
+import { confirmacaoDaTroca, inicioSugerido, type ConfirmacaoDaTroca } from "./trocaDoTreino";
 import { TreinoSalvo } from "./TreinoSalvo";
 
 /** As telas cheias do fluxo, que a rota guarda no histórico para o "voltar" do aparelho. */
@@ -64,11 +67,27 @@ const DESCARTAR_EDICAO = {
   titulo: "O treino atual continua como está",
   texto: "As mudanças feitas agora não são salvas.",
 };
+const DESCARTAR_AGENDADO = {
+  titulo: "O treino agendado continua como está",
+  texto: "As mudanças feitas agora não são salvas.",
+};
+
+const TITULO_DO_MODO = {
+  criar: "Criar treino",
+  agendar: "Agendar novo treino",
+  editar: "Editar treino",
+  alterar: "Alterar treino agendado",
+} as const;
 
 type CriarTreinoPageProps = {
   aluno: AlunoDoTreino;
-  /** O treino ativo a editar (regras 6 e 76); sem ele, cria um novo. */
+  /** O treino ativo a editar (regras 6 e 76) ou o agendado a alterar; sem ele, cria um novo. */
   treino?: TreinoParaEditar;
+  /**
+   * Sem `treino`: "agendar" é Agendar novo treino (regras 77 e 152 (2)). Com `treino`: "alterar"
+   * é Alterar treino agendado (regras 118 e 152 (3)). Sem isto, Criar treino ou Editar treino.
+   */
+  modo?: "agendar" | "alterar";
   passo: PassoDoTreino;
   irPara: (passo: PassoDoTreino) => void;
   /** Volta um passo no histórico, sem passar pela pergunta de descartar. */
@@ -90,18 +109,32 @@ type CriarTreinoPageProps = {
 export function CriarTreinoPage({
   aluno,
   treino,
+  modo: modoPedido,
   passo,
   irPara,
   voltar,
   guardarNoAparelho,
 }: CriarTreinoPageProps) {
+  const modo = treino
+    ? modoPedido === "alterar"
+      ? "alterar"
+      : "editar"
+    : modoPedido === "agendar"
+      ? "agendar"
+      : "criar";
   const navegar = useNavigate();
   const mostrarToast = useToast();
   const professorId = treino ? undefined : guardarNoAparelho?.professorId;
   const [guardado] = useState(() =>
     professorId ? lerRascunhoGuardado(professorId, aluno.id) : null,
   );
-  const [inicial, setInicial] = useState(() => treino?.rascunho ?? criarRascunho(aluno.hoje));
+  const [inicial, setInicial] = useState(
+    () =>
+      treino?.rascunho ??
+      criarRascunho(
+        modo === "agendar" ? inicioSugerido(aluno.hoje, aluno.treinoAtual) : aluno.hoje,
+      ),
+  );
   const [rascunho, setRascunho] = useState(() =>
     guardado ? comInicioValido(guardado.rascunho, aluno.hoje) : inicial,
   );
@@ -112,6 +145,8 @@ export function CriarTreinoPage({
   const [salvo, setSalvo] = useState<Rascunho | null>(null);
   const [descarte, setDescarte] = useState<"ficha" | "treino" | null>(null);
   const [removendo, setRemovendo] = useState(false);
+  /** A folha da regra 187, aberta ao salvar um treino que começa antes do fim do atual. */
+  const [troca, setTroca] = useState<ConfirmacaoDaTroca | null>(null);
   /** Até decidir o que fazer com o rascunho guardado, o que está nele não é alteração nova. */
   const [retomada, setRetomada] = useState<"perguntando" | "conferindo" | "nenhuma">(
     guardado ? "perguntando" : "nenhuma",
@@ -223,7 +258,31 @@ export function CriarTreinoPage({
     }
   }
 
+  /** Pergunta antes de trocar o treino atual (regra 187); fora disso, grava direto. */
+  function pedirParaSalvar() {
+    const confirmacao =
+      modo === "editar"
+        ? null
+        : confirmacaoDaTroca({
+            inicio: rascunho.inicio,
+            hoje: aluno.hoje,
+            atual: aluno.treinoAtual,
+            nome: aluno.nome,
+          });
+    if (confirmacao) setTroca(confirmacao);
+    else void salvarTreino();
+  }
+
+  /** "Voltar e mudar a data": nada é salvo e a tela de Dados volta (regra 187). */
+  function mudarData() {
+    setTroca(null);
+    if (passo === "dados") return;
+    if (modo === "alterar") irPara("dados");
+    else voltar();
+  }
+
   async function salvarTreino() {
+    setTroca(null);
     setSalvando(true);
     try {
       await rpc("save_workout", {
@@ -273,6 +332,26 @@ export function CriarTreinoPage({
   // Depois de salvo, nem o "voltar" do aparelho reabre o formulário: salvar de novo daria erro.
   if (salvo) return <TreinoSalvo aluno={aluno} rascunho={salvo} aoVoltar={sair} />;
 
+  function textosDasFichas() {
+    if (modo === "editar") {
+      return {
+        titulo: "Editar treino",
+        apoio: `${aluno.nome} · ${rascunho.nome}. Você altera o treino ativo, sem criar outro.`,
+        salvar: "Salvar alterações",
+      };
+    }
+    if (modo === "alterar") {
+      return {
+        titulo: "Alterar treino agendado",
+        apoio: `Para ${aluno.nome}. Só você vê este treino até ${diaEMes(rascunho.inicio)}, quando ele começa.`,
+        salvar: "Salvar alterações",
+      };
+    }
+    // Figma "Agendar novo treino · 2 e 3": com início hoje, o treino fica ativo e não é agendado.
+    if (modo === "agendar" && rascunho.inicio > aluno.hoje) return { salvar: "Agendar treino" };
+    return undefined;
+  }
+
   function telaDoPasso() {
     // Ao recarregar a página, um passo adiante na URL recomeça em Dados (regra 162).
     if (!dadosConfirmados || passo === "dados") {
@@ -280,12 +359,23 @@ export function CriarTreinoPage({
         <DadosDoTreino
           aluno={aluno}
           rascunho={rascunho}
+          titulo={TITULO_DO_MODO[modo]}
           aoMudar={(mudanca) => setRascunho((r) => ({ ...r, ...mudanca }))}
-          aoVoltar={sairDoFluxo}
-          aoContinuar={() => {
-            setDadosConfirmados(true);
-            irPara("fichas");
-          }}
+          {...(modo === "alterar"
+            ? // Dados abre pela linha "Dados do treino" e salva dali (regra 118).
+              {
+                botao: "Salvar alterações",
+                salvando,
+                aoVoltar: voltar,
+                aoContinuar: pedirParaSalvar,
+              }
+            : {
+                aoVoltar: sairDoFluxo,
+                aoContinuar: () => {
+                  setDadosConfirmados(true);
+                  irPara("fichas");
+                },
+              })}
         />
       );
     }
@@ -338,19 +428,21 @@ export function CriarTreinoPage({
     return (
       <FichasDoTreino
         rascunho={rascunho}
-        textos={
-          treino && {
-            titulo: "Editar treino",
-            apoio: `${aluno.nome} · ${rascunho.nome}. Você altera o treino ativo, sem criar outro.`,
-            salvar: "Salvar alterações",
-          }
+        textos={textosDasFichas()}
+        dados={
+          modo === "alterar"
+            ? {
+                detalhe: `${rascunho.nome.trim()} · início ${diaEMes(rascunho.inicio)}`,
+                aoAbrir: () => irPara("dados"),
+              }
+            : undefined
         }
         salvando={salvando}
         aoVoltar={sairDoFluxo}
         aoAbrirFicha={abrirFicha}
         aoAdicionarFicha={() => abrirFicha(novaFicha())}
         aoReordenar={(fichas) => setRascunho((r) => reordenarFichas(r, fichas))}
-        aoSalvar={() => void salvarTreino()}
+        aoSalvar={pedirParaSalvar}
       />
     );
   }
@@ -370,10 +462,22 @@ export function CriarTreinoPage({
       <FolhaDescartar
         aberta={descarte !== null}
         aviso={
-          descarte === "ficha" ? DESCARTAR_FICHA : treino ? DESCARTAR_EDICAO : DESCARTAR_TREINO
+          descarte === "ficha"
+            ? DESCARTAR_FICHA
+            : modo === "alterar"
+              ? DESCARTAR_AGENDADO
+              : treino
+                ? DESCARTAR_EDICAO
+                : DESCARTAR_TREINO
         }
         aoContinuar={() => setDescarte(null)}
         aoDescartar={descartar}
+      />
+      <FolhaTrocarTreino
+        confirmacao={troca}
+        aoConfirmar={() => void salvarTreino()}
+        aoMudarData={mudarData}
+        aoFechar={() => setTroca(null)}
       />
       <FolhaRemoverFicha
         aberta={removendo}
