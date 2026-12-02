@@ -3,7 +3,7 @@ import { conviteDaLista } from "@/features/alunos/conviteDoAluno";
 import { hojeDoAluno } from "@/lib/diaDoAluno";
 import { erroDaResposta } from "@/lib/erros";
 import { supabase } from "@/lib/supabase";
-import type { AlunoDoTreino } from "./alunoDoTreino";
+import { treinoAtualDaLinha, type AlunoDoTreino } from "./alunoDoTreino";
 import type { Medida } from "./medida";
 import { novoExercicio, type Rascunho } from "./rascunho";
 
@@ -63,29 +63,35 @@ export function rascunhoDoTreino(treino: TreinoLido, fichas: FichaLida[]): Rascu
 }
 
 /**
- * O treino ativo do aluno, pronto para editar. Nulo se o rodapé da tela dele não oferece "Editar
- * treino" (regras 6 e 76); aluno com convite também (regra 122).
+ * O treino do aluno, pronto para editar: o ativo ("Editar treino", regras 6 e 76; nulo se o rodapé
+ * não oferece) ou o agendado ("Alterar treino agendado", regras 118 e 152 (3)). Aluno com convite
+ * também (regra 122).
  */
 export async function lerTreinoParaEditar(
   alunoId: string,
   agora = new Date(),
+  qual: "ativo" | "agendado" = "ativo",
 ): Promise<{ aluno: AlunoDoTreino; treino: TreinoParaEditar } | null> {
   const resposta = await supabase
     .from("teacher_student_list")
-    .select("user_id, name, link_status, list_status, current_workout_id, scheduled_workout_id")
+    .select(
+      "user_id, name, link_status, list_status, current_workout_id, current_end_date, current_concluded, scheduled_workout_id",
+    )
     .eq("student_id", alunoId)
     .neq("link_status", "archived")
     .maybeSingle();
   if (resposta.error) throw erroDaResposta(resposta.error);
   const vinculo = resposta.data;
-  const treinoId = vinculo?.current_workout_id;
+  const treinoId = qual === "ativo" ? vinculo?.current_workout_id : vinculo?.scheduled_workout_id;
   if (!vinculo || !treinoId) return null;
 
-  const acoes = acoesDoRodape({
-    ativo: true,
-    agendado: vinculo.scheduled_workout_id !== null,
-  });
-  if (!acoes.includes("editar")) return null;
+  if (qual === "ativo") {
+    const acoes = acoesDoRodape({
+      ativo: true,
+      agendado: vinculo.scheduled_workout_id !== null,
+    });
+    if (!acoes.includes("editar")) return null;
+  }
 
   const [treino, fichas, fuso] = await Promise.all([
     supabase
@@ -112,7 +118,8 @@ export async function lerTreinoParaEditar(
       id: alunoId,
       nome: vinculo.name ?? "",
       hoje: hojeDoAluno(fuso, agora),
-      temTreinoAtual: true,
+      temTreinoAtual: vinculo.current_workout_id !== null,
+      treinoAtual: treinoAtualDaLinha(vinculo),
       convite: vinculo.link_status === "invited" ? conviteDaLista(vinculo.list_status) : null,
     },
     treino: { id: treinoId, rascunho: rascunhoDoTreino(treino.data, fichas.data) },

@@ -1,4 +1,4 @@
-import { useNavigate, type NavigateOptions } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { primeiroNome } from "@/lib/listas";
 import { textoDosAnteriores } from "@/features/acompanhar/logica";
 import {
@@ -12,18 +12,9 @@ import {
   Tela,
 } from "@/ui";
 import type { AcaoDoRodape, AlunoVinculado } from "./alunoVinculado";
+import { AvisoDoAgendado } from "./AvisoDoAgendado";
+import { DESTINOS } from "./destinosDoTreino";
 import { CHIP_DO_ALUNO, diaEMes } from "./listaDeAlunos";
-
-type DestinoDaAcao = (alunoId: string) => NavigateOptions;
-
-/**
- * Para onde cada ação do rodapé leva. O botão só aparece quando a ação tem destino, e cada ticket
- * liga o seu: "criar" no #90, "editar" no #96, "agendar" no #97.
- */
-const DESTINOS: Partial<Record<AcaoDoRodape, DestinoDaAcao>> = {
-  criar: (alunoId) => ({ to: "/professor/alunos/$alunoId/criar-treino", params: { alunoId } }),
-  editar: (alunoId) => ({ to: "/professor/alunos/$alunoId/editar-treino", params: { alunoId } }),
-};
 
 /** Rótulos do Figma: só "Criar treino" é o botão principal (regra 68; design.md, barra fixa). */
 const BOTAO_DA_ACAO: Record<AcaoDoRodape, { texto: string; variante: "primary" | "secondary" }> = {
@@ -47,14 +38,16 @@ const BARRA_POR_QUANTIDADE = [undefined, "um", "dois"] as const;
  * Tela do aluno com o acesso ativo, na visão do professor (regra 68; Figma "Professor ·
  * Acompanhar", seção 1, Aluno · 1 e 3): nome, status e o cartão do treino ou o aviso de sem treino.
  * Os quatro atalhos levam ao acompanhamento, só leitura (fatia 7a); sem treino ativo, só Perfil e
- * Histórico, como no Figma (Aluno · 3). O aviso do treino agendado é do #97.
+ * Histórico, como no Figma (Aluno · 3). Com treino agendado, o aviso "Próximo treino agendado"
+ * (regras 75 e 152 (4), #97).
  */
 export function AlunoVinculadoPage({
   aluno,
   destinos = DESTINOS,
 }: {
   aluno: AlunoVinculado;
-  destinos?: typeof DESTINOS;
+  /** Só para testes: um destino a menos esconde o botão. */
+  destinos?: Partial<typeof DESTINOS>;
 }) {
   const navegar = useNavigate();
   const nome = primeiroNome(aluno.nome);
@@ -76,6 +69,13 @@ export function AlunoVinculadoPage({
             {nome} não tem treino ativo. Crie um para {nome} voltar a treinar.
           </Notice>
         )
+      )}
+      {aluno.agendado && (
+        <AvisoDoAgendado
+          alunoId={aluno.id}
+          agendado={aluno.agendado}
+          temTreinoAtual={aluno.treino !== null}
+        />
       )}
       <nav aria-label="Acompanhar" className="flex flex-col gap-8">
         {aluno.treino && (

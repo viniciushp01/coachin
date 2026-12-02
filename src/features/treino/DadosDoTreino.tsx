@@ -19,6 +19,12 @@ type DadosDoTreinoProps = {
   aoMudar: (mudanca: Partial<Rascunho>) => void;
   aoVoltar: () => void;
   aoContinuar: () => void;
+  /** "Agendar novo treino" (regra 152 (2)) ou "Alterar treino agendado" (regra 118). */
+  titulo?: string;
+  /** "Salvar alterações" ao alterar o agendado (regra 118). */
+  botao?: string;
+  /** Desabilita o botão enquanto salva. */
+  salvando?: boolean;
 };
 
 /** Passo 1: nome, início, semanas, fim calculado e frequência (regras 3, 73, 75, 105 e 154). */
@@ -28,6 +34,9 @@ export function DadosDoTreino({
   aoMudar,
   aoVoltar,
   aoContinuar,
+  titulo = "Criar treino",
+  botao = "Continuar",
+  salvando = false,
 }: DadosDoTreinoProps) {
   const { nome, inicio, semanas, frequencia } = rascunho;
   const [erroNome, setErroNome] = useState<string>();
@@ -51,7 +60,7 @@ export function DadosDoTreino({
       <form id="dados-do-treino" onSubmit={continuar} className="flex flex-col gap-16" noValidate>
         <BackButton onClick={aoVoltar} />
         <div className="flex flex-col gap-8">
-          <h1 className="text-title-screen">Criar treino</h1>
+          <h1 className="text-title-screen">{titulo}</h1>
           <p className="truncate text-body text-text-secondary">Para {aluno.nome}</p>
         </div>
         <FormField
@@ -102,8 +111,8 @@ export function DadosDoTreino({
         />
       </form>
       <BarraFixa>
-        <Button type="submit" form="dados-do-treino">
-          Continuar
+        <Button type="submit" form="dados-do-treino" disabled={salvando}>
+          {botao}
         </Button>
       </BarraFixa>
     </Tela>

@@ -28,6 +28,8 @@ import {
   type AlunoComConvite,
   type EstadoVisivel,
 } from "./conviteDoAluno";
+import { AvisoDoAgendado } from "./AvisoDoAgendado";
+import { DESTINOS } from "./destinosDoTreino";
 import { ConviteGerado, type LinkDoConvite } from "./ConviteGerado";
 import { textoDaEspera, useEnvioPorEmail } from "./envioPorEmail";
 
@@ -236,8 +238,8 @@ function SemConvite({ aluno, treino }: Omit<AlunoComConvite, "convite">) {
 }
 
 /**
- * O treino montado antes do aceite, abaixo do convite (regras 122 e 153): cartão "Treino salvo" e,
- * em contorno, "Criar treino" ou "Editar treino". "Agendar novo treino" é o #97 (adiado).
+ * O treino montado antes do aceite, abaixo do convite (regras 122 e 153): cartão "Treino salvo" ou
+ * o aviso do agendado e, em contorno, "Criar treino" ou "Editar treino" e "Agendar novo treino".
  */
 function TreinoAntesDoAceite({
   alunoId,
@@ -247,27 +249,34 @@ function TreinoAntesDoAceite({
   treino: NonNullable<AlunoComConvite["treino"]>;
 }) {
   const navegar = useNavigate();
-  const abrirTreino = (acao: "criar" | "editar") =>
-    void navegar({
-      to:
-        acao === "criar"
-          ? "/professor/alunos/$alunoId/criar-treino"
-          : "/professor/alunos/$alunoId/editar-treino",
-      params: { alunoId },
-    });
   return (
     <>
       {treino.cartao && <ActiveWorkoutCard rotulo="Treino salvo" {...treino.cartao} />}
-      {treino.acoes
-        .filter((acao): acao is "criar" | "editar" => acao === "criar" || acao === "editar")
-        .map((acao) => (
-          <Button key={acao} variante="secondary" onClick={() => abrirTreino(acao)}>
-            {acao === "criar" ? "Criar treino" : "Editar treino"}
-          </Button>
-        ))}
+      {treino.agendado && (
+        <AvisoDoAgendado
+          alunoId={alunoId}
+          agendado={treino.agendado}
+          temTreinoAtual={treino.cartao !== null}
+        />
+      )}
+      {treino.acoes.map((acao) => (
+        <Button
+          key={acao}
+          variante="secondary"
+          onClick={() => void navegar(DESTINOS[acao](alunoId))}
+        >
+          {TEXTO_DA_ACAO[acao]}
+        </Button>
+      ))}
     </>
   );
 }
+
+const TEXTO_DA_ACAO = {
+  criar: "Criar treino",
+  editar: "Editar treino",
+  agendar: "Agendar novo treino",
+} as const;
 
 type CabecalhoProps = {
   nome: string;

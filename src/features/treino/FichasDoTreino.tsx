@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { plural } from "@/lib/listas";
-import { BackButton, BarraFixa, Button, Notice, Tela } from "@/ui";
+import { BackButton, BarraFixa, Button, Notice, SectionRow, Tela } from "@/ui";
 import { ListaReordenavel, ReorderRow } from "@/ui/ReorderRow";
 import {
   letrasDasFichas,
@@ -26,8 +26,10 @@ function AvisoDoTreino({ erro }: { erro: ErroDoTreino }) {
 
 type FichasDoTreinoProps = {
   rascunho: Rascunho;
-  /** Quando editando o treino ativo; sem isto, os textos de criar. */
-  textos?: { titulo: string; apoio: string; salvar: string };
+  /** Textos de editar, alterar o agendado ou agendar; o que faltar fica com os de criar. */
+  textos?: { titulo?: string; apoio?: string; salvar?: string };
+  /** "Dados do treino" no topo (Alterar treino agendado, regra 152 (3)). */
+  dados?: { detalhe: string; aoAbrir: () => void };
   salvando: boolean;
   aoVoltar: () => void;
   aoAbrirFicha: (ficha: Ficha) => void;
@@ -40,6 +42,7 @@ type FichasDoTreinoProps = {
 export function FichasDoTreino({
   rascunho,
   textos,
+  dados,
   salvando,
   aoVoltar,
   aoAbrirFicha,
@@ -66,7 +69,7 @@ export function FichasDoTreino({
         <h1 className="text-title-screen">{textos?.titulo ?? "Fichas"}</h1>
         {/* Em blocos: o nome longo trunca (regra 114) sem cortar a instrução. */}
         <div className="text-body text-text-secondary">
-          {textos ? (
+          {textos?.apoio ? (
             <p>{textos.apoio}</p>
           ) : (
             <p className="truncate">
@@ -76,6 +79,14 @@ export function FichasDoTreino({
           {temFicha && <p>Arraste para reordenar.</p>}
         </div>
       </div>
+      {dados && (
+        <SectionRow
+          icone="calendar_month"
+          titulo="Dados do treino"
+          detalhe={dados.detalhe}
+          onClick={dados.aoAbrir}
+        />
+      )}
       {erro && <AvisoDoTreino erro={erro} />}
       {temFicha && (
         <ListaReordenavel itens={rascunho.fichas} aoReordenar={aoReordenar}>

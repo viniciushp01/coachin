@@ -131,7 +131,7 @@ describe("lerTelaDoAluno: a tela sai do status do vínculo", () => {
             inicio: "29/10",
             fim: "23/12",
           },
-          agendado: false,
+          agendado: null,
           acoes: ["editar", "agendar"],
         },
       },
@@ -157,7 +157,7 @@ describe("lerTelaDoAluno: a tela sai do status do vínculo", () => {
       data: conviteLido({ status: "declined", declined_at: "2026-10-28T12:00:00Z" }),
     };
     expect(await lerTelaDoAluno("a1", AGORA)).toMatchObject({
-      dados: { treino: { cartao: null, agendado: false, acoes: ["criar"] } },
+      dados: { treino: { cartao: null, agendado: null, acoes: ["criar"] } },
     });
   });
 
@@ -183,7 +183,7 @@ describe("lerTelaDoAluno: a tela sai do status do vínculo", () => {
           inicio: "05/10",
           fim: "29/11",
         },
-        agendado: false,
+        agendado: null,
         acoes: ["editar", "agendar"],
         perfilAtualizadoEm: "2026-10-20",
         treinosAnteriores: 2,
@@ -192,6 +192,21 @@ describe("lerTelaDoAluno: a tela sai do status do vínculo", () => {
     });
     const contagem = consultas.find((c) => c.tabela === "completions");
     expect(contagem?.filtros).toEqual([["workout_id", "w1"]]);
+  });
+
+  it("com treino agendado: nome e início do agendado, e só Editar treino (regras 75 e 106)", async () => {
+    responder({
+      ...vinculo,
+      scheduled_workout_id: "w2",
+      scheduled_start_date: "2026-12-01",
+    });
+    respostas.workouts = { count: 3, data: { name: "Hipertrofia · Fase 3" } };
+    expect(await lerTelaDoAluno("a1", AGORA)).toMatchObject({
+      dados: {
+        agendado: { id: "w2", nome: "Hipertrofia · Fase 3", inicio: "2026-12-01" },
+        acoes: ["editar"],
+      },
+    });
   });
 
   it("atalhos: o perfil sem preenchimento não tem data, e sem treino anterior o número é 0", async () => {
