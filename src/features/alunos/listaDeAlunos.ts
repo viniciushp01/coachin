@@ -9,7 +9,7 @@ type LinhaDaView = Database["public"]["Views"]["teacher_student_list"]["Row"];
 
 // Um literal só: o cliente do Supabase tipa a resposta a partir do texto das colunas.
 const COLUNAS_DA_VIEW =
-  "student_id, name, list_status, invite_id, invite_expires_at, invite_declined_at, current_end_date, current_concluded, scheduled_start_date, last_done_on, last_done_letter";
+  "student_id, name, list_status, invite_id, invite_expires_at, invite_declined_at, current_end_date, current_concluded, scheduled_start_date, last_done_on, last_done_letter, archived_at";
 export type AlunoDaLista = Pick<
   LinhaDaView,
   | "student_id"
@@ -22,12 +22,13 @@ export type AlunoDaLista = Pick<
   | "scheduled_start_date"
   | "last_done_on"
   | "last_done_letter"
+  | "archived_at"
 > & { list_status: StatusDoAluno };
 
 /** Data de envio do convite, lida direto de `invites` (a view não a traz). */
 export type EnvioDoConvite = { id: string; created_at: string };
 
-/** Os status da lista, como a view `teacher_student_list` os calcula (regras 34, 55, 102 e 164). */
+/** Os status da lista, como a view `teacher_student_list` os calcula (regras 34, 55, 102, 164 e 189). */
 export type StatusDoAluno =
   | "ativo"
   | "sem_treino"
@@ -35,7 +36,8 @@ export type StatusDoAluno =
   | "sem_convite"
   | "convite_pendente"
   | "convite_expirado"
-  | "convite_recusado";
+  | "convite_recusado"
+  | "arquivado";
 
 export type LinhaDoAluno = {
   /** Id do vínculo (`students.id`). */
@@ -55,6 +57,7 @@ export const CHIP_DO_ALUNO: Record<StatusDoAluno, { tom: TomChip; texto: string 
   convite_pendente: CHIP_DO_ESTADO.pendente,
   convite_expirado: CHIP_DO_ESTADO.expirado,
   convite_recusado: CHIP_DO_ESTADO.recusado,
+  arquivado: { tom: "neutral", texto: "Arquivado" }, // regra 189
 };
 
 /**
@@ -79,6 +82,8 @@ function detalheDoConvite(aluno: AlunoDaLista, enviadoEm: string | undefined) {
         : "Convite expirado";
     case "convite_recusado":
       return textoDaRecusa({ declined_at: aluno.invite_declined_at });
+    case "arquivado": // regra 189 (Lista · 8 Arquivados)
+      return aluno.archived_at ? `Arquivado em ${dataCurta(aluno.archived_at)}` : "Arquivado";
     default:
       return undefined;
   }
@@ -177,16 +182,33 @@ function hojeNoAparelho() {
   return `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}-${doisDigitos(agora.getDate())}`;
 }
 
+/** A Lista de alunos e, à parte, os que o professor arquivou (regra 189). */
+export type AlunosDoProfessor = { linhas: LinhaDoAluno[]; arquivados: LinhaDoAluno[] };
+
 /**
- * Lê a lista com a RLS do professor (só os alunos dele). Aluno arquivado (trocou de professor)
- * não aparece.
+ * Lê a lista com a RLS do professor (só os alunos dele). Os arquivados por ele vêm à parte, para
+ * o atalho e a tela "Arquivados" (regra 189); arquivado por troca de professor ou por virar
+ * professor nem chega (a RLS esconde).
  */
-export async function lerAlunos(): Promise<LinhaDoAluno[]> {
+export async function lerAlunos(): Promise<AlunosDoProfessor> {
   const [alunos, convites] = await Promise.all([
-    supabase.from("teacher_student_list").select(COLUNAS_DA_VIEW).neq("link_status", "archived"),
+    supabase.from("teacher_student_list").select(COLUNAS_DA_VIEW),
     supabase.from("invites").select("id, created_at").eq("kind", "student"),
   ]);
   if (alunos.error) throw erroDaResposta(alunos.error);
   if (convites.error) throw erroDaResposta(convites.error);
-  return montarLista(alunos.data as AlunoDaLista[], convites.data, hojeNoAparelho());
+  const todos = alunos.data as AlunoDaLista[];
+  const hoje = hojeNoAparelho();
+  return {
+    linhas: montarLista(
+      todos.filter((a) => a.list_status !== "arquivado"),
+      convites.data,
+      hoje,
+    ),
+    arquivados: montarLista(
+      todos.filter((a) => a.list_status === "arquivado"),
+      [],
+      hoje,
+    ),
+  };
 }

@@ -21,11 +21,27 @@ function aluno(a: Partial<AlunoDaLista> & Pick<AlunoDaLista, "student_id" | "nam
     scheduled_start_date: null,
     last_done_on: null,
     last_done_letter: null,
+    archived_at: null,
     ...a,
   } as AlunoDaLista;
 }
 
 describe("linhaDoAluno (regras 55, 102, 122 e 147)", () => {
+  it("arquivado (regra 189): chip Arquivado e a data, sem o treino", () => {
+    const arquivado = aluno({
+      student_id: "a9",
+      name: "Marcos Lima",
+      list_status: "arquivado",
+      archived_at: "2026-11-28T15:00:00Z",
+    });
+    expect(linhaDoAluno(arquivado, HOJE)).toEqual({
+      id: "a9",
+      nome: "Marcos Lima",
+      status: "arquivado",
+      detalhe: "Arquivado em 28/11",
+    });
+  });
+
   it("vinculado (ativo, sem treino, quase no fim): id, nome e status", () => {
     for (const status of ["ativo", "sem_treino", "quase_no_fim"] as const) {
       const linha = linhaDoAluno(
@@ -103,7 +119,7 @@ describe("Aluno sem convite na lista (regra 164)", () => {
   });
 });
 
-describe("CHIP_DO_ALUNO (regras 34, 55 e 102; design.md)", () => {
+describe("CHIP_DO_ALUNO (regras 34, 55, 102 e 189; design.md)", () => {
   it("tom e texto de cada status", () => {
     expect(CHIP_DO_ALUNO).toEqual({
       ativo: { tom: "success", texto: "Ativo" },
@@ -113,6 +129,7 @@ describe("CHIP_DO_ALUNO (regras 34, 55 e 102; design.md)", () => {
       convite_pendente: { tom: "info", texto: "Convite pendente" },
       convite_expirado: { tom: "neutral", texto: "Convite expirado" },
       convite_recusado: { tom: "neutral", texto: "Convite recusado" },
+      arquivado: { tom: "neutral", texto: "Arquivado" },
     });
   });
 });

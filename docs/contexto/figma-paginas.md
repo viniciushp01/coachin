@@ -31,7 +31,7 @@ Arquivo: Coach In (`IDP8M2IKanbn60dyqmzjh1`).
 | | Aluno · Avaliações | Avaliações físicas do aluno (regras 178 a 186, #169): `219:3076` 1 Lista e envio; `220:3484` 2 Leitura e revisão; `220:5566` 3 Resultado e comparativo; `220:6104` 4 Entrada e digitação (atalho "Minhas avaliações" no Perfil); `220:7327` 5 Avisos de envio. Estado: banco pronto (fatia 1, #170); telas na fatia 3 (#172) |
 | 🎓 PROFESSOR | Professor · Entrada | (nova) ativar acesso, acesso ativado, link inválido, já tem conta, ativar acesso de professor?, acesso bloqueado |
 | | ↳ Fluxo · Professor · Entrada | (nova) |
-| | Professor · Alunos | Professor · Alunos (**seção 7: sair do app, regra 147; seção 8: convite com treino, regra 153; seção 9: aluno sem convite, regra 164, telas "Cadastrar · 3" e "Convite do aluno · 8 e 9"**) |
+| | Professor · Alunos | Professor · Alunos (**seção 7: sair do app, regra 147; seção 8: convite com treino, regra 153; seção 9: aluno sem convite, regra 164, telas "Cadastrar · 3" e "Convite do aluno · 8 e 9"; seção 10: arquivar e excluir aluno, regra 189, telas "Lista · 7 Com atalho Arquivados", "Lista · 8 Arquivados", "Aluno · Arquivado · Reativar", "Aluno · Ativo · Arquivar (folha)", "Aluno · Convite pendente · Excluir sem treino (folha)" e "· Excluir com treino criado (folha)"; a folha de opção do "⋯" não está desenhada**) |
 | | ↳ Fluxo · Professor · Alunos | Fluxo · Professor · Alunos |
 | | Professor · Acompanhar | Professor · Acompanhar (seções 1 a 4, mais a **5 · Histórico · detalhe do treino passado**, regra 188: Histórico · 2 Lista (toque abre o treino), 3 Treino (fichas) e 4 Ficha do treino (só leitura); implementada no #178) |
 | | ↳ Fluxo · Professor · Acompanhar | Fluxo · Professor · Acompanhar |

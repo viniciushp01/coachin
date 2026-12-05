@@ -18,9 +18,17 @@ import { CHIP_DO_ALUNO, resumoDaLista, type LinhaDoAluno } from "./listaDeAlunos
  * Lista de alunos, a tela raiz do professor (regras 54, 55, 59, 102, 114 e 147; Figma "Professor
  * · Alunos", seção 1): resumo, busca por nome, uma linha por aluno com o chip do status e
  * "Cadastrar aluno" fixo no rodapé. Toda
- * linha abre a tela do aluno; a rota escolhe entre a do convite e a do aluno vinculado.
+ * linha abre a tela do aluno; a rota escolhe entre a do convite e a do aluno vinculado. Com aluno
+ * arquivado, o atalho "Arquivados (N)" à direita do resumo (regra 189; Figma seção 10, Lista · 7).
  */
-export function ListaDeAlunosPage({ linhas }: { linhas: LinhaDoAluno[] }) {
+export function ListaDeAlunosPage({
+  linhas,
+  arquivados = 0,
+}: {
+  linhas: LinhaDoAluno[];
+  /** Quantos alunos o professor arquivou; zero esconde o atalho. */
+  arquivados?: number;
+}) {
   const navegar = useNavigate();
   const [busca, setBusca] = useState("");
   const [sair, setSair] = useState(false);
@@ -36,8 +44,21 @@ export function ListaDeAlunosPage({ linhas }: { linhas: LinhaDoAluno[] }) {
       </div>
       <div className="flex flex-col gap-16">
         <h1 className="text-title-screen">Alunos</h1>
-        {linhas.length > 0 && (
-          <p className="text-body text-text-secondary">{resumoDaLista(linhas, busca)}</p>
+        {(linhas.length > 0 || arquivados > 0) && (
+          <div className="flex items-center justify-between gap-16">
+            <p className="text-body text-text-secondary">
+              {linhas.length > 0 && resumoDaLista(linhas, busca)}
+            </p>
+            {arquivados > 0 && (
+              <button
+                type="button"
+                className="shrink-0 text-body text-text-secondary"
+                onClick={() => void navegar({ to: "/professor/arquivados" })}
+              >
+                Arquivados ({arquivados}) ›
+              </button>
+            )}
+          </div>
         )}
       </div>
       {linhas.length === 0 ? (

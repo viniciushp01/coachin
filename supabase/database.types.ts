@@ -992,6 +992,7 @@ export type Database = {
     Views: {
       teacher_student_list: {
         Row: {
+          archived_at: string | null
           current_concluded: boolean | null
           current_end_date: string | null
           current_start_date: string | null
@@ -1054,6 +1055,7 @@ export type Database = {
           teacher_id: string
         }[]
       }
+      archive_student: { Args: { p_student_id: string }; Returns: undefined }
       cancel_scheduled_workout: {
         Args: { p_workout_id: string }
         Returns: undefined
@@ -1141,6 +1143,7 @@ export type Database = {
         Returns: undefined
       }
       delete_my_account: { Args: never; Returns: undefined }
+      delete_student: { Args: { p_student_id: string }; Returns: undefined }
       descartar_avaliacao: {
         Args: { p_avaliacao_id: string }
         Returns: undefined
@@ -1280,6 +1283,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      unarchive_student: { Args: { p_student_id: string }; Returns: undefined }
       undo_done: {
         Args: { p_day_id: string; p_done_on: string }
         Returns: undefined

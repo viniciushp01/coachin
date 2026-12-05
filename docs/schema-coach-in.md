@@ -1,6 +1,6 @@
 # Coach In · Desenho do banco de dados (para revisão)
 
-Estado: **aplicado no Supabase** (0019 em 30/11/2026; 0001 a 0005 em 27/10/2026, 0006 em 28/10/2026, 0008 em 29/10/2026, 0009 em 30/10/2026, 0010 e 0007 em 03/11/2026, 0012 em 04/11/2026, 0013 em 05/11/2026; a 0007 entrou depois da 0010; ver "Resultado da aplicação" no fim). As migrations foram testadas num Postgres 17 (PGlite) com a camada de autenticação do Supabase simulada (247 verificações, todas passando). Base de regras: `contexto-produto.md` (regras 1 a 122) e as decisões de 27/10 (arquivar na troca de professor, exercícios e cargas seguem o aluno).
+Estado: **aplicado no Supabase** (0020 em 05/12/2026; 0019 em 30/11/2026; 0001 a 0005 em 27/10/2026, 0006 em 28/10/2026, 0008 em 29/10/2026, 0009 em 30/10/2026, 0010 e 0007 em 03/11/2026, 0012 em 04/11/2026, 0013 em 05/11/2026; a 0007 entrou depois da 0010; ver "Resultado da aplicação" no fim). As migrations foram testadas num Postgres 17 (PGlite) com a camada de autenticação do Supabase simulada (247 verificações, todas passando). Base de regras: `contexto-produto.md` (regras 1 a 122) e as decisões de 27/10 (arquivar na troca de professor, exercícios e cargas seguem o aluno).
 
 Arquivos (em `supabase/`):
 
@@ -25,13 +25,14 @@ Arquivos (em `supabase/`):
 | `migrations/20261112180000_backfill_workout_seen.sql` | 0017 · #151 (regra 170): só dados. `private.backfill_workout_seen()` marca em `workout_seen`, para cada aluno com conta, o treino mais recente já começado com marcação dele e os anteriores, e roda uma vez. Sem mudar schema nem funções existentes. **Aplicada em 13/11/2026** (via MCP; registrada no Supabase como `20261113121930`). |
 | `migrations/20261123131955_my_pending_student_invite.sql` | 0018 · Regra 173 (#157): `my_pending_student_invite()`, `accept_my_student_invite(id)` e `decline_my_student_invite(id)`, para o aluno sem professor tratar, sem o link, o convite pendente do e-mail confirmado da conta. `accept_student_invite` passa a usar as mesmas partes comuns (`private.*`), sem mudar o comportamento |
 | `migrations/20261130120000_avaliacoes_fisicas.sql` | 0019 · Regras 178 a 186 (#170): avaliações físicas (bioimpedância). Tabelas `avaliacao_metricas`, `avaliacoes`, `avaliacao_medidas` e `avaliacoes_uso`; `private.configuracoes` (limite mensal ajustável); funções do aluno e leituras do comparativo. Ver "Avaliações físicas" abaixo |
-| `tests/` | Simulação do Supabase, 569 verificações, `run.sh` (sobe um Postgres descartável) e `pglite/` (o mesmo, sem Postgres instalado) |
+| `migrations/20261205142751_arquivar_excluir_aluno.sql` | 0020 · Regra 189 (#179): motivo `archived_by_teacher`; `archive_student`, `unarchive_student` e `delete_student`; o professor lê os vínculos que arquivou (sem treino); o aluno arquivado por ele perde a leitura do treino e das marcações; `teacher_student_list` com `list_status = 'arquivado'` e a coluna `archived_at` no fim. Ver "Resultado da aplicação da 0020" |
+| `tests/` | Simulação do Supabase, 619 verificações, `run.sh` (sobe um Postgres descartável) e `pglite/` (o mesmo, sem Postgres instalado) |
 
 ## 1. Como o banco funciona (5 ideias)
 
 1. **O app só lê tabelas; toda escrita passa por funções.** Cada função confere papel, dono e regra de negócio no servidor. Sem isso, qualquer regra "só no app" poderia ser contornada. Todas as tabelas têm RLS ligada e o `anon` não lê nada.
 2. **Papel fica em `profiles`, nunca em `user_metadata`** (que o usuário consegue editar). O mesmo e-mail tem um único papel (regra 87). O administrador é criado fora do app (instrução no fim da migration 0001); nenhuma função consegue criar ou promover administrador.
-3. **O vínculo (`students`) é o centro.** O professor cadastra o aluno antes de ele ter conta; a linha nasce `invited`, vira `active` quando o aluno aceita o convite e `archived` quando ele troca de professor. Todo dado de treino (treinos, marcações, solicitações) pendura no vínculo. Cargas e perfil pendem na **conta** do aluno, porque seguem ele.
+3. **O vínculo (`students`) é o centro.** O professor cadastra o aluno antes de ele ter conta; a linha nasce `invited`, vira `active` quando o aluno aceita o convite e `archived` quando ele troca de professor, vira professor ou o professor o arquiva (regra 189, motivo `archived_by_teacher`, reversível). O professor exclui o vínculo `invited` (regra 189). Todo dado de treino (treinos, marcações, solicitações) pendura no vínculo. Cargas e perfil pendem na **conta** do aluno, porque seguem ele.
 4. **Estados são derivados, não gravados.** Treino agendado, ativo, concluído e encerrado saem das datas, no fuso do aluno. O mesmo vale para "pedido atendido" e "professor já agiu". Não existe rotina diária que "vire" o treino.
 5. **Ações offline são idempotentes** (`client_action_id`) e valem pela **hora em que o aluno agiu**, não pela hora do envio (regra 116).
 
@@ -40,7 +41,7 @@ Arquivos (em `supabase/`):
 | Tabela | Para que serve | Observações |
 |---|---|---|
 | `profiles` | Uma por conta: papel, status (ativo/bloqueado), nome, e-mail, fuso | Criada por gatilho ao cadastrar; todo mundo nasce aluno |
-| `students` | Vínculo aluno-professor (e cadastro prévio) | `invited` / `active` / `archived`; um vínculo ativo por conta; arquivado guarda o motivo |
+| `students` | Vínculo aluno-professor (e cadastro prévio) | `invited` / `active` / `archived`; um vínculo ativo por conta; arquivado guarda o motivo (`teacher_switch`, `became_teacher` ou, desde a 0020, `archived_by_teacher`) |
 | `student_profiles` | Perfil do aluno (nascimento, telefone, altura, peso, restrições) | Por conta, não por vínculo; guarda quando aceitou o aviso e quando concluiu (retomar o passo 2) |
 | `student_profile_changes` | Histórico de cada edição do perfil | Alimentado por gatilho; hoje só o aluno lê, para o histórico de peso futuro |
 | `invites` | Convites de aluno (7 dias) e de professor (1 dia) | Só o hash do token é gravado; reenviar substitui o anterior; "Agora não" vira `declined` |
@@ -67,9 +68,9 @@ Arquivos (em `supabase/`):
 | Dado | Aluno | Professor | Administrador |
 |---|---|---|---|
 | Conta / perfil | Própria; nome dos seus professores (atuais e antigos) | Própria; alunos **ativos** dele | Própria; só professores |
-| Vínculos | Os próprios, **inclusive arquivados** | Os próprios, **menos arquivados** | Nenhum |
+| Vínculos | Os próprios, **inclusive arquivados** | Os próprios, **menos arquivados** (desde a 0020, vê os que **ele** arquivou: nome, e-mail e data, para "Arquivados") | Nenhum |
 | Perfil de saúde, telefone | Próprio | Só de alunos ativos dele | Nenhum |
-| Treinos | Os próprios (também de professores antigos); o **agendado fica oculto** | Os de alunos ativos dele e de convite pendente, expirado ou recusado (regra 122) | Nenhum |
+| Treinos | Os próprios (também de professores antigos); o **agendado fica oculto**; do vínculo **arquivado pelo professor**, nenhum (nem as marcações; 0020) | Os de alunos ativos dele e de convite pendente, expirado ou recusado (regra 122) | Nenhum |
 | Marcações e cargas | Próprias | De alunos ativos dele; cargas só de exercícios que **ele** enxerga | Nenhum |
 | Exercícios | Pré-definidos + os que aparecem nos treinos/cargas dele (mesmo de professor antigo) | Pré-definidos + os que ele criou | Nenhum |
 | Convites | Pré-visualização pelo link (sem login) | Os que ele enviou | Os de professor |
@@ -82,6 +83,8 @@ Conta **bloqueada** perde acesso a tudo, mas ainda lê o próprio perfil (para m
 **Convites e conta:** `get_invite_preview` (aceita sem login), `create_student` (cadastro sem convite, regra 164), `send_student_invite` (primeiro convite do aluno sem convite), `create_student_with_invite` (antiga: cadastro já com convite; o app não usa mais), `create_teacher_invite`, `reissue_invite` (reenviar, gerar novo, corrigir e-mail), `accept_student_invite` (exige confirmar a troca se já tem professor), `accept_teacher_invite`, `decline_invite`, `my_pending_student_invite`, `accept_my_student_invite` e `decline_my_student_invite` (convite pendente do e-mail da conta, sem o link, regra 173), `claim_invite_email` (só a Edge Function `enviar-convite` chama, com o JWT de quem envia), `set_teacher_status` (bloquear/desbloquear, encerra as sessões), `admin_teacher_student_counts`, `accept_data_notice`, `save_student_profile`, `delete_my_account`.
 
 **Biblioteca:** `search_exercises` e `similar_exercises` (olham o nome e, desde a 0007, os apelidos; desde a 0013, `similar_exercises` ordena por nome igual, apelido igual, similaridade e nome, e ignora o que quem chama ocultou), `create_exercise` (desde a 0007 com 4 parâmetros: nome, grupo, `load_mode`, `measure`; o grupo precisa estar em `muscle_groups`), `set_exercise_settings` (desde a 0011: medida e modo de carga do exercício do próprio professor; predefinido recusa com `exercise_predefined`, de outro professor com `exercise_not_found`; carga, histórico e o `reps` das fichas não mudam), `set_exercise_hidden`.
+
+**Vínculo (0020, regra 189):** `archive_student(aluno)` (só o professor dono e só vínculo ativo; repetir não muda nada; `student_not_active`), `unarchive_student(aluno)` (só o que ele arquivou; `student_has_other_teacher` com outro vínculo ativo, `student_already_listed` se o ativo é com ele mesmo, `student_unavailable` se a conta virou professor ou está bloqueada), `delete_student(aluno)` (só vínculo `invited`; apaga, por cascata, treinos, fichas, exercícios, convites e avisos de treino novo; `student_already_active` se o aluno aceitou). Os três dão `student_not_found` para vínculo de outro professor ou arquivado por troca ou por virar professor.
 
 **Treino:** `save_workout` (cria ou edita o treino inteiro de uma vez; desde a 0012 confere os limites: semanas de 1 a 104, séries de 1 a 20, repetições ou tempo até 20 caracteres, descanso de 0 a 600), `cancel_scheduled_workout`.
 
@@ -132,7 +135,7 @@ Testei localmente com a autenticação **simulada**. Três pontos só se confirm
 2. Rodar o **Security Advisor** do Supabase depois (alertas de RLS ou de função sem `search_path`).
 3. Criar o administrador conforme o comentário no fim da migration 0001.
 
-**Ordem de aplicação:** os arquivos de `supabase/migrations/`, na ordem do timestamp do nome (0001 accounts_and_invites, 0002 exercises_and_workouts, 0003 records_requests_views, 0004 seed_predefined_exercises, 0005 advisor_fixes, 0006 workout_before_link, 0008 invite_preview_teacher_unavailable, 0009 invite_email_claim, 0010 teacher_list_last_done_letter, 0007 exercise_catalog, que roda depois da 0010, 0012 save_workout_limits, 0013 similar_exercises_order_hidden, 0014 short_invite_token, 0011 set_exercise_settings, 0015 student_without_invite, 0016 my_request_status, 0017 backfill_workout_seen, 0018 my_pending_student_invite, 0019 avaliacoes_fisicas, a última), no projeto `kfjjiajxgbsqpuskxbzb`. Só o Claude Code aplica (MCP), e gera os tipos TypeScript em seguida.
+**Ordem de aplicação:** os arquivos de `supabase/migrations/`, na ordem do timestamp do nome (0001 accounts_and_invites, 0002 exercises_and_workouts, 0003 records_requests_views, 0004 seed_predefined_exercises, 0005 advisor_fixes, 0006 workout_before_link, 0008 invite_preview_teacher_unavailable, 0009 invite_email_claim, 0010 teacher_list_last_done_letter, 0007 exercise_catalog, que roda depois da 0010, 0012 save_workout_limits, 0013 similar_exercises_order_hidden, 0014 short_invite_token, 0011 set_exercise_settings, 0015 student_without_invite, 0016 my_request_status, 0017 backfill_workout_seen, 0018 my_pending_student_invite, 0019 avaliacoes_fisicas, 0020 arquivar_excluir_aluno, a última), no projeto `kfjjiajxgbsqpuskxbzb`. Só o Claude Code aplica (MCP), e gera os tipos TypeScript em seguida.
 
 **Rodar os testes:** `supabase/tests/run.sh` (precisa de Postgres 16 instalado e Linux/WSL/macOS; sobe e derruba um banco descartável) ou, sem Postgres (Windows), `npm --prefix supabase/tests/pglite install` e `node supabase/tests/pglite/run.mjs` (Postgres 17.5 em WebAssembly, PGlite 0.4.6, banco em memória, um comando por transação como o `psql -f`; `--sem-pgcrypto` troca `digest` e `gen_random_bytes` por equivalentes nativos só no harness). Os dois devem terminar com "TODOS OS TESTES PASSARAM".
 
@@ -252,6 +255,17 @@ Testei localmente com a autenticação **simulada**. Três pontos só se confirm
 - **Revisão:** agente separado, sem bloqueante no banco.
 - **Advisor:** só as três RPCs novas na lista já aceita de `security definer` para `authenticated` (agora 31); nenhuma nova para `anon`.
 - **Tipos:** regerados; só as três funções novas em `database.types.ts`.
+
+### Resultado da aplicação da 0020 (05/12/2026, issue #179)
+
+- **O que muda:** a checagem de `students.archive_reason` aceita `archived_by_teacher`; as políticas `students_select_teacher` (o professor lê também o que ele arquivou), `workouts_select_student` e `completions_select_student` (o aluno não lê o treino nem as marcações do vínculo arquivado pelo professor; fichas e exercícios seguem o treino); três funções novas (`security definer`, `search_path=public`, `EXECUTE` só para `authenticated`); `teacher_student_list` (`create or replace view`, mesmas colunas na mesma ordem, `archived_at` no fim, `security_invoker` e grants mantidos). Treino, marcações, cargas, perfil, pedidos e avaliações do arquivado continuam invisíveis ao professor (as políticas exigem vínculo ativo ou convite).
+- **Concorrência:** `delete_student` trava os convites do aluno antes do vínculo, na mesma ordem do aceite, para excluir e aceitar juntos não travarem um ao outro; quem chega depois recebe `student_already_active` ou `student_not_found`. `unarchive_student` transforma a violação do índice de um vínculo ativo por conta em `student_has_other_teacher`.
+- **Testes (PGlite, Postgres 17.5):** seção 17, escrita antes (falhava com função inexistente). **619 verificações** (50 novas): arquivar, reativar e excluir (sem convite, pendente com e sem treino, expirado, recusado); papel errado, administrador, `anon` e professor de outro aluno; aluno que aceitou durante a confirmação; reativar com outro professor, com o mesmo professor, com a conta bloqueada e depois de virar professor; arquivado por troca de professor segue invisível; o professor não lê treino, marcações, perfil, cargas e avaliações do arquivado; o aluno arquivado não lê treino, fichas, exercícios e marcações; o link do excluído deixa de valer.
+- **Revisão:** agente separado, sem bloqueante. Corrigidos antes de aplicar: ordem dos travamentos em `delete_student`, `student_already_listed`, conta bloqueada no reativar e testes que faltavam. Ficaram como pendência (seção 8 do `contexto-produto.md`): recadastro do e-mail de um arquivado e o nome dos exercícios privados ainda legível ao aluno arquivado.
+- **Aplicação:** via MCP (`apply_migration`), registrada como versão `20261205142751` (arquivo local renomeado para essa versão), sem os comentários do cabeçalho. Conferido: `anon` sem `EXECUTE` nas três funções, `authenticated` com; `archived_at` é a última coluna da view; nenhum vínculo arquivado existia antes.
+- **Advisor:** sem alerta novo além do padrão aceito (as três RPCs entram na lista de `security definer` para `authenticated`, agora 40; nenhuma nova para `anon`).
+- **Tipos:** `archived_at` na view e as três funções em `database.types.ts` (iguais ao gerado; nada mais mudou).
+- **Não testado no projeto real:** chamar as funções como professor logado (só nos testes do PGlite).
 
 ### Avaliações físicas (0019, regras 178 a 186, #170)
 

@@ -1955,3 +1955,254 @@ begin
                and not exists (select 1 from public.avaliacoes_uso where aluno_id = u_a),
                'avaliações: excluir a conta apaga exames, medidas e cota');
 end $$;
+
+-- ---------------------------------------------------------------------
+-- 17. Arquivar aluno ativo e excluir aluno que não aceitou o convite (regra 189)
+-- ---------------------------------------------------------------------
+create function t.ar_conta(p_uid uuid, p_email text, p_papel text default 'aluno') returns uuid
+language plpgsql as $$
+begin
+  insert into auth.users (id, email, email_confirmed_at) values (p_uid, p_email, now());
+  if p_papel = 'professor' then update public.profiles set role = 'professor' where id = p_uid; end if;
+  return p_uid;
+end $$;
+create function t.ar_vinculo(p_teacher uuid, p_user uuid, p_nome text) returns uuid language plpgsql as $$
+declare v uuid;
+begin
+  insert into public.students (teacher_id, user_id, name, status, linked_at)
+  values (p_teacher, p_user, p_nome, 'active', now()) returning id into v;
+  return v;
+end $$;
+
+do $$
+declare
+  u_pa uuid := '00000000-0000-0000-0000-0000000189a1'; u_pb uuid := '00000000-0000-0000-0000-0000000189a2';
+  u_a  uuid := '00000000-0000-0000-0000-0000000189b1'; u_b  uuid := '00000000-0000-0000-0000-0000000189b2';
+  u_c  uuid := '00000000-0000-0000-0000-0000000189b3';
+  s_a uuid; s_b uuid; s_c uuid; s_c2 uuid; s_sw uuid;
+  s_sem uuid; s_pend uuid; s_trein uuid; s_corrida uuid;
+  w_a uuid; w_ag uuid; w_t uuid; w_t2 uuid; d_a uuid; r jsonb; v_tok text;
+begin
+  perform t.su();
+  perform t.ar_conta(u_pa, 'pa@ar.com', 'professor');
+  perform t.ar_conta(u_pb, 'pb@ar.com', 'professor');
+  perform t.ar_conta(u_a, 'a@ar.com');
+  perform t.ar_conta(u_b, 'b@ar.com');
+  perform t.ar_conta(u_c, 'c@ar.com');
+  s_a := t.ar_vinculo(u_pa, u_a, 'Ana Ar');
+  s_b := t.ar_vinculo(u_pa, u_b, 'Bia Ar');
+
+  -- treino ativo, agendado e uma marcação da Ana
+  perform t.login_uid(u_pa);
+  w_a := public.save_workout(s_a, null, jsonb_build_object('name', 'Atual', 'start_date', t.today(), 'weeks', 8,
+    'days', jsonb_build_array(t.day(null, 'Peito', array[t.item('Supino reto com barra', 4, '10')]))));
+  w_ag := public.save_workout(s_a, null, jsonb_build_object('name', 'Agendado', 'start_date', t.today() + 70, 'weeks', 4,
+    'days', jsonb_build_array(t.day(null, 'Costas', array[t.item('Supino reto com barra', 3, '12')]))));
+  d_a := t.dayid(w_a, 'A');
+  perform t.login_uid(u_a);
+  perform public.mark_done(d_a, t.today(), gen_random_uuid());
+
+  -- ===== Arquivar =====
+  -- papel errado e professor de outro aluno
+  perform t.login_uid(u_a);
+  perform t.err(format($q$ select public.archive_student(%L) $q$, s_a), 'forbidden');
+  perform t.login('admin');
+  perform t.err(format($q$ select public.archive_student(%L) $q$, s_a), 'forbidden');
+  perform t.login_uid(u_pb);
+  perform t.err(format($q$ select public.archive_student(%L) $q$, s_a), 'student_not_found');
+  perform t.anon();
+  perform t.err(format($q$ select public.archive_student(%L) $q$, s_a), 'permission denied');
+
+  perform t.login_uid(u_pa);
+  perform public.archive_student(s_a);
+  perform t.su();
+  perform t.ok((select status = 'archived' and archive_reason = 'archived_by_teacher' and archived_at is not null
+                       and user_id = u_a from public.students where id = s_a), 'regra 189: arquivar vira archived/archived_by_teacher');
+  perform t.ok((select count(*) from public.workouts where student_id = s_a) = 2
+               and (select count(*) from public.completions where student_id = s_a) = 1,
+               'regra 189: arquivar não apaga treino nem marcações');
+
+  -- professor: vê na lista como arquivado, sem ler o treino
+  perform t.login_uid(u_pa);
+  perform public.archive_student(s_a);  -- toque duplo: nada muda
+  perform t.ok((select list_status = 'arquivado' and link_status = 'archived' and archived_at is not null
+                       and current_workout_id is null and scheduled_workout_id is null and last_done_on is null
+                  from public.teacher_student_list where student_id = s_a),
+               'regra 189: lista devolve arquivado, com a data e sem o treino');
+  perform t.ok((select count(*) from public.teacher_student_list where link_status = 'archived') = 1,
+               'regra 189: contagem de arquivados do professor');
+  perform t.ok(not exists (select 1 from public.workouts where student_id = s_a)
+               and not exists (select 1 from public.completions where student_id = s_a)
+               and not exists (select 1 from public.profiles where id = u_a),
+               'regra 189: professor não lê treino, marcações nem perfil do arquivado');
+  perform t.ok(not exists (select 1 from public.student_exercise_loads where user_id = u_a)
+               and not exists (select 1 from public.load_history where user_id = u_a)
+               and not exists (select 1 from public.avaliacoes where aluno_id = u_a),
+               'regra 189: professor não lê cargas nem avaliações do arquivado');
+  perform t.err(format($q$ select public.save_workout(%L, null, %L::jsonb) $q$, s_a,
+    jsonb_build_object('name', 'X', 'start_date', t.today() + 1, 'weeks', 4,
+      'days', jsonb_build_array(t.day(null, 'A', array[t.item('Supino reto com barra', 3, '10')])))), 'student_not_found');
+  perform t.login_uid(u_pb);
+  perform t.ok(not exists (select 1 from public.teacher_student_list where student_id = s_a)
+               and not exists (select 1 from public.students where id = s_a), 'outro professor não vê o arquivado');
+
+  -- aluno: sem acesso ao treino e sem vínculo ativo ("Você ainda não tem um professor")
+  perform t.login_uid(u_a);
+  perform t.ok(not exists (select 1 from public.students where user_id = u_a and status = 'active'),
+               'regra 189: aluno arquivado fica sem vínculo ativo');
+  perform t.ok(not exists (select 1 from public.workouts where student_id = s_a)
+               and not exists (select 1 from public.completions where student_id = s_a),
+               'regra 189: aluno arquivado não lê o treino nem as marcações');
+  perform t.ok(not exists (select 1 from public.workout_days where workout_id = w_a)
+               and not exists (select 1 from public.workout_exercises where day_id = d_a),
+               'regra 189: aluno arquivado não lê fichas nem exercícios');
+  perform t.err(format($q$ select public.mark_done(%L, %L, gen_random_uuid()) $q$, d_a, t.today()), 'no_teacher_link');
+
+  -- só vínculo ativo se arquiva
+  perform t.login_uid(u_pa);
+  s_sem := (public.create_student('Sem Convite Ar') ->> 'student_id')::uuid;
+  perform t.err(format($q$ select public.archive_student(%L) $q$, s_sem), 'student_not_active');
+
+  -- ===== Reativar =====
+  perform t.login_uid(u_pb);
+  perform t.err(format($q$ select public.unarchive_student(%L) $q$, s_a), 'student_not_found');
+  perform t.login_uid(u_a);
+  perform t.err(format($q$ select public.unarchive_student(%L) $q$, s_a), 'forbidden');
+  perform t.login_uid(u_pa);
+  perform t.err(format($q$ select public.unarchive_student(%L) $q$, s_b), 'student_not_found');
+  perform public.unarchive_student(s_a);
+  perform t.ok((select list_status = 'ativo' and link_status = 'active' and archived_at is null
+                       and current_workout_id = w_a and scheduled_workout_id = w_ag and last_done_on = t.today()
+                  from public.teacher_student_list where student_id = s_a),
+               'regra 189: reativar volta a ativo com treino, agendado e marcações');
+  perform t.su();
+  perform t.ok((select archive_reason is null from public.students where id = s_a), 'reativar limpa o motivo');
+  perform t.login_uid(u_a);
+  perform t.ok((select count(*) from public.workouts where student_id = s_a) = 1, 'aluno reativado volta a ver o treino ativo');
+  perform t.login_uid(u_pa);
+  perform t.err(format($q$ select public.unarchive_student(%L) $q$, s_a), 'student_not_found');
+
+  -- reativar com outro professor ativo: erro, nada muda
+  perform public.archive_student(s_a);
+  perform t.su();
+  -- conta bloqueada não volta
+  update public.profiles set status = 'blocked' where id = u_a;
+  perform t.login_uid(u_pa);
+  perform t.err(format($q$ select public.unarchive_student(%L) $q$, s_a), 'student_unavailable');
+  perform t.su();
+  update public.profiles set status = 'active' where id = u_a;
+  -- recadastrada pelo mesmo professor e já ativa de novo
+  s_c := t.ar_vinculo(u_pa, u_a, 'Ana de novo');
+  perform t.login_uid(u_pa);
+  perform t.err(format($q$ select public.unarchive_student(%L) $q$, s_a), 'student_already_listed');
+  perform t.su();
+  delete from public.students where id = s_c;
+  s_c := t.ar_vinculo(u_pb, u_a, 'Ana com PB');
+  perform t.login_uid(u_pa);
+  perform t.err(format($q$ select public.unarchive_student(%L) $q$, s_a), 'student_has_other_teacher');
+  perform t.ok((select list_status = 'arquivado' from public.teacher_student_list where student_id = s_a),
+               'reativar recusado: segue arquivado');
+
+  -- arquivado por troca de professor segue invisível ao professor anterior
+  perform t.su();
+  s_sw := t.ar_vinculo(u_pa, u_c, 'Caio Ar');
+  update public.students set status = 'archived', archived_at = now(), archive_reason = 'teacher_switch' where id = s_sw;
+  s_c2 := t.ar_vinculo(u_pb, u_c, 'Caio com PB');
+  perform t.login_uid(u_pa);
+  perform t.ok(not exists (select 1 from public.students where id = s_sw)
+               and not exists (select 1 from public.teacher_student_list where student_id = s_sw),
+               'regra 189: arquivado por troca de professor segue invisível');
+  perform t.err(format($q$ select public.unarchive_student(%L) $q$, s_sw), 'student_not_found');
+  perform t.err(format($q$ select public.archive_student(%L) $q$, s_sw), 'student_not_found');
+  perform t.err(format($q$ select public.delete_student(%L) $q$, s_sw), 'student_not_found');
+
+  -- conta que virou professor: não volta como aluno
+  perform t.su();
+  delete from public.students where id = s_c;
+  update public.students set status = 'archived', archived_at = now(), archive_reason = 'became_teacher'
+   where user_id = u_a and status = 'active';
+  update public.profiles set role = 'professor' where id = u_a;
+  perform t.login_uid(u_pa);
+  perform t.err(format($q$ select public.unarchive_student(%L) $q$, s_a), 'student_unavailable');
+
+  -- ===== Excluir =====
+  perform t.login_uid(u_pa);
+  -- sem convite
+  perform t.err(format($q$ select public.delete_student(%L) $q$, s_b), 'student_already_active');
+  perform t.err(format($q$ select public.delete_student(%L) $q$, s_a), 'student_already_active');
+  perform t.login_uid(u_pb);
+  perform t.err(format($q$ select public.delete_student(%L) $q$, s_sem), 'student_not_found');
+  perform t.login_uid(u_b);
+  perform t.err(format($q$ select public.delete_student(%L) $q$, s_sem), 'forbidden');
+  perform t.login_uid(u_pa);
+  perform public.delete_student(s_sem);
+  perform t.su();
+  perform t.ok(not exists (select 1 from public.students where id = s_sem), 'regra 189: excluir aluno sem convite');
+
+  -- convite pendente, com treino ativo e agendado e aviso já visto
+  perform t.login_uid(u_pa);
+  s_trein := (public.create_student('Com Treino Ar', 'trein@ar.com') ->> 'student_id')::uuid;
+  r := public.send_student_invite(s_trein);
+  w_t := public.save_workout(s_trein, null, jsonb_build_object('name', 'Antes', 'start_date', t.today(), 'weeks', 8,
+    'days', jsonb_build_array(t.day(null, 'A', array[t.item('Supino reto com barra', 4, '10')]))));
+  w_t2 := public.save_workout(s_trein, null, jsonb_build_object('name', 'Depois', 'start_date', t.today() + 70, 'weeks', 4,
+    'days', jsonb_build_array(t.day(null, 'A', array[t.item('Supino reto com barra', 3, '10')]))));
+  perform t.su();
+  insert into public.workout_seen (user_id, workout_id) values (u_b, w_t);
+  perform t.login_uid(u_pa);
+  perform public.delete_student(s_trein);
+  perform t.su();
+  perform t.ok(not exists (select 1 from public.students where id = s_trein)
+               and not exists (select 1 from public.workouts where id in (w_t, w_t2))
+               and not exists (select 1 from public.workout_days where workout_id in (w_t, w_t2))
+               and not exists (select 1 from public.invites where student_id = s_trein)
+               and not exists (select 1 from public.workout_seen where workout_id in (w_t, w_t2)),
+               'regra 189: excluir apaga vínculo, treinos, fichas, convites e avisos');
+  perform t.ok((select count(*) from public.profiles where id = u_b) = 1, 'excluir não apaga conta nenhuma');
+  perform t.anon();
+  perform t.ok((public.get_invite_preview(r ->> 'token') ->> 'state') = 'invalid', 'regra 189: o link do excluído deixa de valer');
+
+  -- convite pendente sem treino, expirado e recusado também se excluem
+  perform t.login_uid(u_pa);
+  s_pend := (public.create_student('Pendente Ar') ->> 'student_id')::uuid;
+  perform public.send_student_invite(s_pend);
+  perform public.delete_student(s_pend);
+  perform t.ok(not exists (select 1 from public.teacher_student_list where student_id = s_pend), 'regra 189: excluir com convite pendente, sem treino');
+  s_pend := (public.create_student('Expirado Ar') ->> 'student_id')::uuid;
+  r := public.send_student_invite(s_pend);
+  perform t.su();
+  update public.invites set expires_at = now() - interval '1 day' where id = (r ->> 'invite_id')::uuid;
+  perform t.login_uid(u_pa);
+  perform t.ok((select list_status = 'convite_expirado' from public.teacher_student_list where student_id = s_pend), 'expirado antes de excluir');
+  perform public.delete_student(s_pend);
+  perform t.ok(not exists (select 1 from public.teacher_student_list where student_id = s_pend), 'regra 189: excluir com convite expirado');
+  s_pend := (public.create_student('Pend Ar') ->> 'student_id')::uuid;
+  r := public.send_student_invite(s_pend);
+  perform t.su();
+  update public.invites set status = 'declined', declined_at = now() where id = (r ->> 'invite_id')::uuid;
+  perform t.login_uid(u_pa);
+  perform t.ok((select list_status = 'convite_recusado' from public.teacher_student_list where student_id = s_pend), 'recusado antes de excluir');
+  perform public.delete_student(s_pend);
+  perform t.ok(not exists (select 1 from public.teacher_student_list where student_id = s_pend), 'regra 189: excluir aluno com convite recusado');
+
+  -- aluno que aceitou durante a confirmação: student_already_active, nada apagado
+  s_corrida := (public.create_student('Corrida Ar', 'corrida@ar.com') ->> 'student_id')::uuid;
+  v_tok := public.send_student_invite(s_corrida) ->> 'token';
+  perform t.su();
+  perform t.ar_conta('00000000-0000-0000-0000-0000000189b4', 'corrida@ar.com');
+  perform t.login_uid('00000000-0000-0000-0000-0000000189b4');
+  perform public.accept_student_invite(v_tok);
+  perform t.login_uid(u_pa);
+  perform t.err(format($q$ select public.delete_student(%L) $q$, s_corrida), 'student_already_active');
+  perform t.ok((select link_status = 'active' from public.teacher_student_list where student_id = s_corrida),
+               'regra 189: quem acabou de aceitar não é excluído');
+  perform t.err($q$ select public.delete_student('00000000-0000-0000-0000-000000000000') $q$, 'student_not_found');
+
+  -- funções fora do alcance de anon
+  perform t.su();
+  perform t.ok(not has_function_privilege('anon', 'public.archive_student(uuid)', 'execute')
+               and not has_function_privilege('anon', 'public.unarchive_student(uuid)', 'execute')
+               and not has_function_privilege('anon', 'public.delete_student(uuid)', 'execute')
+               and has_function_privilege('authenticated', 'public.delete_student(uuid)', 'execute'),
+               'regra 189: EXECUTE só para authenticated');
+end $$;

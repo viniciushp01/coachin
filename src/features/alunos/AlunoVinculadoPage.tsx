@@ -14,6 +14,7 @@ import {
 import type { AcaoDoRodape, AlunoVinculado } from "./alunoVinculado";
 import { AvisoDoAgendado } from "./AvisoDoAgendado";
 import { DESTINOS } from "./destinosDoTreino";
+import { MenuDoAluno } from "./MenuDoAluno";
 import { CHIP_DO_ALUNO, diaEMes } from "./listaDeAlunos";
 
 /** Rótulos do Figma: só "Criar treino" é o botão principal (regra 68; design.md, barra fixa). */
@@ -39,7 +40,7 @@ const BARRA_POR_QUANTIDADE = [undefined, "um", "dois"] as const;
  * Acompanhar", seção 1, Aluno · 1 e 3): nome, status e o cartão do treino ou o aviso de sem treino.
  * Os quatro atalhos levam ao acompanhamento, só leitura (fatia 7a); sem treino ativo, só Perfil e
  * Histórico, como no Figma (Aluno · 3). Com treino agendado, o aviso "Próximo treino agendado"
- * (regras 75 e 152 (4), #97).
+ * (regras 75 e 152 (4), #97). O "⋯" no topo arquiva o aluno (regra 189).
  */
 export function AlunoVinculadoPage({
   aluno,
@@ -56,7 +57,10 @@ export function AlunoVinculadoPage({
 
   return (
     <Tela barra={BARRA_POR_QUANTIDADE[acoes.length]}>
-      <BackButton onClick={() => void navegar({ to: "/professor" })} />
+      <div className="flex items-center justify-between">
+        <BackButton onClick={() => void navegar({ to: "/professor" })} />
+        <MenuDoAluno alunoId={aluno.id} nome={aluno.nome} acao="arquivar" />
+      </div>
       <h1 className="w-full truncate text-title-screen">{aluno.nome}</h1>
       <div className="flex">
         <Chip tom={chip.tom}>{chip.texto}</Chip>
