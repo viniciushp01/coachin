@@ -34,10 +34,12 @@ import { Route as DevComponentesRouteImport } from './routes/dev.componentes'
 import { Route as ProfessorCadastrarAlunoRouteImport } from './routes/professor_.cadastrar-aluno'
 import { Route as AdminConviteConviteIdRouteImport } from './routes/admin_.convite.$conviteId'
 import { Route as AlunoFichaDiaIdRouteImport } from './routes/aluno_.ficha.$diaId'
+import { Route as AlunoHistoricoTreinoIdRouteImport } from './routes/aluno_.historico_.$treinoId'
 import { Route as AlunoPerfilAvaliacoesRouteImport } from './routes/aluno_.perfil_.avaliacoes'
 import { Route as AlunoPerfilEditarRouteImport } from './routes/aluno_.perfil_.editar'
 import { Route as AlunoProgressaoExercicioIdRouteImport } from './routes/aluno_.progressao_.$exercicioId'
 import { Route as ProfessorAlunosAlunoIdRouteImport } from './routes/professor_.alunos.$alunoId'
+import { Route as AlunoHistoricoTreinoIdDiaIdRouteImport } from './routes/aluno_.historico_.$treinoId_.$diaId'
 import { Route as AlunoPerfilAvaliacoesAvaliacaoIdRouteImport } from './routes/aluno_.perfil_.avaliacoes_.$avaliacaoId'
 import { Route as AlunoPerfilAvaliacoesDigitarRouteImport } from './routes/aluno_.perfil_.avaliacoes_.digitar'
 import { Route as ProfessorAlunosAlunoIdAlterarAgendadoRouteImport } from './routes/professor_.alunos.$alunoId_.alterar-agendado'
@@ -51,8 +53,10 @@ import { Route as ProfessorAlunosAlunoIdProgressaoRouteImport } from './routes/p
 import { Route as AlunoPerfilAvaliacoesAvaliacaoIdCompararRouteImport } from './routes/aluno_.perfil_.avaliacoes_.$avaliacaoId_.comparar'
 import { Route as ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdRouteImport } from './routes/professor_.alunos.$alunoId_.avaliacoes_.$avaliacaoId'
 import { Route as ProfessorAlunosAlunoIdFichaDiaIdRouteImport } from './routes/professor_.alunos.$alunoId_.ficha.$diaId'
+import { Route as ProfessorAlunosAlunoIdHistoricoTreinoIdRouteImport } from './routes/professor_.alunos.$alunoId_.historico_.$treinoId'
 import { Route as ProfessorAlunosAlunoIdProgressaoExercicioIdRouteImport } from './routes/professor_.alunos.$alunoId_.progressao_.$exercicioId'
 import { Route as ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRouteImport } from './routes/professor_.alunos.$alunoId_.avaliacoes_.$avaliacaoId_.comparar'
+import { Route as ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRouteImport } from './routes/professor_.alunos.$alunoId_.historico_.$treinoId_.$diaId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -179,6 +183,11 @@ const AlunoFichaDiaIdRoute = AlunoFichaDiaIdRouteImport.update({
   path: '/aluno/ficha/$diaId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AlunoHistoricoTreinoIdRoute = AlunoHistoricoTreinoIdRouteImport.update({
+  id: '/aluno_/historico_/$treinoId',
+  path: '/aluno/historico/$treinoId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AlunoPerfilAvaliacoesRoute = AlunoPerfilAvaliacoesRouteImport.update({
   id: '/aluno_/perfil_/avaliacoes',
   path: '/aluno/perfil/avaliacoes',
@@ -200,6 +209,12 @@ const ProfessorAlunosAlunoIdRoute = ProfessorAlunosAlunoIdRouteImport.update({
   path: '/professor/alunos/$alunoId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AlunoHistoricoTreinoIdDiaIdRoute =
+  AlunoHistoricoTreinoIdDiaIdRouteImport.update({
+    id: '/aluno_/historico_/$treinoId_/$diaId',
+    path: '/aluno/historico/$treinoId/$diaId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AlunoPerfilAvaliacoesAvaliacaoIdRoute =
   AlunoPerfilAvaliacoesAvaliacaoIdRouteImport.update({
     id: '/aluno_/perfil_/avaliacoes_/$avaliacaoId',
@@ -278,6 +293,12 @@ const ProfessorAlunosAlunoIdFichaDiaIdRoute =
     path: '/professor/alunos/$alunoId/ficha/$diaId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ProfessorAlunosAlunoIdHistoricoTreinoIdRoute =
+  ProfessorAlunosAlunoIdHistoricoTreinoIdRouteImport.update({
+    id: '/professor_/alunos/$alunoId_/historico_/$treinoId',
+    path: '/professor/alunos/$alunoId/historico/$treinoId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ProfessorAlunosAlunoIdProgressaoExercicioIdRoute =
   ProfessorAlunosAlunoIdProgressaoExercicioIdRouteImport.update({
     id: '/professor_/alunos/$alunoId_/progressao_/$exercicioId',
@@ -288,6 +309,12 @@ const ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRoute =
   ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRouteImport.update({
     id: '/professor_/alunos/$alunoId_/avaliacoes_/$avaliacaoId_/comparar',
     path: '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId/comparar',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRoute =
+  ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRouteImport.update({
+    id: '/professor_/alunos/$alunoId_/historico_/$treinoId_/$diaId',
+    path: '/professor/alunos/$alunoId/historico/$treinoId/$diaId',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -317,10 +344,12 @@ export interface FileRoutesByFullPath {
   '/professor/cadastrar-aluno': typeof ProfessorCadastrarAlunoRoute
   '/admin/convite/$conviteId': typeof AdminConviteConviteIdRoute
   '/aluno/ficha/$diaId': typeof AlunoFichaDiaIdRoute
+  '/aluno/historico/$treinoId': typeof AlunoHistoricoTreinoIdRoute
   '/aluno/perfil/avaliacoes': typeof AlunoPerfilAvaliacoesRoute
   '/aluno/perfil/editar': typeof AlunoPerfilEditarRoute
   '/aluno/progressao/$exercicioId': typeof AlunoProgressaoExercicioIdRoute
   '/professor/alunos/$alunoId': typeof ProfessorAlunosAlunoIdRoute
+  '/aluno/historico/$treinoId/$diaId': typeof AlunoHistoricoTreinoIdDiaIdRoute
   '/aluno/perfil/avaliacoes/$avaliacaoId': typeof AlunoPerfilAvaliacoesAvaliacaoIdRoute
   '/aluno/perfil/avaliacoes/digitar': typeof AlunoPerfilAvaliacoesDigitarRoute
   '/professor/alunos/$alunoId/alterar-agendado': typeof ProfessorAlunosAlunoIdAlterarAgendadoRoute
@@ -334,8 +363,10 @@ export interface FileRoutesByFullPath {
   '/aluno/perfil/avaliacoes/$avaliacaoId/comparar': typeof AlunoPerfilAvaliacoesAvaliacaoIdCompararRoute
   '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId': typeof ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdRoute
   '/professor/alunos/$alunoId/ficha/$diaId': typeof ProfessorAlunosAlunoIdFichaDiaIdRoute
+  '/professor/alunos/$alunoId/historico/$treinoId': typeof ProfessorAlunosAlunoIdHistoricoTreinoIdRoute
   '/professor/alunos/$alunoId/progressao/$exercicioId': typeof ProfessorAlunosAlunoIdProgressaoExercicioIdRoute
   '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId/comparar': typeof ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRoute
+  '/professor/alunos/$alunoId/historico/$treinoId/$diaId': typeof ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -363,10 +394,12 @@ export interface FileRoutesByTo {
   '/professor/cadastrar-aluno': typeof ProfessorCadastrarAlunoRoute
   '/admin/convite/$conviteId': typeof AdminConviteConviteIdRoute
   '/aluno/ficha/$diaId': typeof AlunoFichaDiaIdRoute
+  '/aluno/historico/$treinoId': typeof AlunoHistoricoTreinoIdRoute
   '/aluno/perfil/avaliacoes': typeof AlunoPerfilAvaliacoesRoute
   '/aluno/perfil/editar': typeof AlunoPerfilEditarRoute
   '/aluno/progressao/$exercicioId': typeof AlunoProgressaoExercicioIdRoute
   '/professor/alunos/$alunoId': typeof ProfessorAlunosAlunoIdRoute
+  '/aluno/historico/$treinoId/$diaId': typeof AlunoHistoricoTreinoIdDiaIdRoute
   '/aluno/perfil/avaliacoes/$avaliacaoId': typeof AlunoPerfilAvaliacoesAvaliacaoIdRoute
   '/aluno/perfil/avaliacoes/digitar': typeof AlunoPerfilAvaliacoesDigitarRoute
   '/professor/alunos/$alunoId/alterar-agendado': typeof ProfessorAlunosAlunoIdAlterarAgendadoRoute
@@ -380,8 +413,10 @@ export interface FileRoutesByTo {
   '/aluno/perfil/avaliacoes/$avaliacaoId/comparar': typeof AlunoPerfilAvaliacoesAvaliacaoIdCompararRoute
   '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId': typeof ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdRoute
   '/professor/alunos/$alunoId/ficha/$diaId': typeof ProfessorAlunosAlunoIdFichaDiaIdRoute
+  '/professor/alunos/$alunoId/historico/$treinoId': typeof ProfessorAlunosAlunoIdHistoricoTreinoIdRoute
   '/professor/alunos/$alunoId/progressao/$exercicioId': typeof ProfessorAlunosAlunoIdProgressaoExercicioIdRoute
   '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId/comparar': typeof ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRoute
+  '/professor/alunos/$alunoId/historico/$treinoId/$diaId': typeof ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -410,10 +445,12 @@ export interface FileRoutesById {
   '/professor_/cadastrar-aluno': typeof ProfessorCadastrarAlunoRoute
   '/admin_/convite/$conviteId': typeof AdminConviteConviteIdRoute
   '/aluno_/ficha/$diaId': typeof AlunoFichaDiaIdRoute
+  '/aluno_/historico_/$treinoId': typeof AlunoHistoricoTreinoIdRoute
   '/aluno_/perfil_/avaliacoes': typeof AlunoPerfilAvaliacoesRoute
   '/aluno_/perfil_/editar': typeof AlunoPerfilEditarRoute
   '/aluno_/progressao_/$exercicioId': typeof AlunoProgressaoExercicioIdRoute
   '/professor_/alunos/$alunoId': typeof ProfessorAlunosAlunoIdRoute
+  '/aluno_/historico_/$treinoId_/$diaId': typeof AlunoHistoricoTreinoIdDiaIdRoute
   '/aluno_/perfil_/avaliacoes_/$avaliacaoId': typeof AlunoPerfilAvaliacoesAvaliacaoIdRoute
   '/aluno_/perfil_/avaliacoes_/digitar': typeof AlunoPerfilAvaliacoesDigitarRoute
   '/professor_/alunos/$alunoId_/alterar-agendado': typeof ProfessorAlunosAlunoIdAlterarAgendadoRoute
@@ -427,8 +464,10 @@ export interface FileRoutesById {
   '/aluno_/perfil_/avaliacoes_/$avaliacaoId_/comparar': typeof AlunoPerfilAvaliacoesAvaliacaoIdCompararRoute
   '/professor_/alunos/$alunoId_/avaliacoes_/$avaliacaoId': typeof ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdRoute
   '/professor_/alunos/$alunoId_/ficha/$diaId': typeof ProfessorAlunosAlunoIdFichaDiaIdRoute
+  '/professor_/alunos/$alunoId_/historico_/$treinoId': typeof ProfessorAlunosAlunoIdHistoricoTreinoIdRoute
   '/professor_/alunos/$alunoId_/progressao_/$exercicioId': typeof ProfessorAlunosAlunoIdProgressaoExercicioIdRoute
   '/professor_/alunos/$alunoId_/avaliacoes_/$avaliacaoId_/comparar': typeof ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRoute
+  '/professor_/alunos/$alunoId_/historico_/$treinoId_/$diaId': typeof ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -458,10 +497,12 @@ export interface FileRouteTypes {
     | '/professor/cadastrar-aluno'
     | '/admin/convite/$conviteId'
     | '/aluno/ficha/$diaId'
+    | '/aluno/historico/$treinoId'
     | '/aluno/perfil/avaliacoes'
     | '/aluno/perfil/editar'
     | '/aluno/progressao/$exercicioId'
     | '/professor/alunos/$alunoId'
+    | '/aluno/historico/$treinoId/$diaId'
     | '/aluno/perfil/avaliacoes/$avaliacaoId'
     | '/aluno/perfil/avaliacoes/digitar'
     | '/professor/alunos/$alunoId/alterar-agendado'
@@ -475,8 +516,10 @@ export interface FileRouteTypes {
     | '/aluno/perfil/avaliacoes/$avaliacaoId/comparar'
     | '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId'
     | '/professor/alunos/$alunoId/ficha/$diaId'
+    | '/professor/alunos/$alunoId/historico/$treinoId'
     | '/professor/alunos/$alunoId/progressao/$exercicioId'
     | '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId/comparar'
+    | '/professor/alunos/$alunoId/historico/$treinoId/$diaId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -504,10 +547,12 @@ export interface FileRouteTypes {
     | '/professor/cadastrar-aluno'
     | '/admin/convite/$conviteId'
     | '/aluno/ficha/$diaId'
+    | '/aluno/historico/$treinoId'
     | '/aluno/perfil/avaliacoes'
     | '/aluno/perfil/editar'
     | '/aluno/progressao/$exercicioId'
     | '/professor/alunos/$alunoId'
+    | '/aluno/historico/$treinoId/$diaId'
     | '/aluno/perfil/avaliacoes/$avaliacaoId'
     | '/aluno/perfil/avaliacoes/digitar'
     | '/professor/alunos/$alunoId/alterar-agendado'
@@ -521,8 +566,10 @@ export interface FileRouteTypes {
     | '/aluno/perfil/avaliacoes/$avaliacaoId/comparar'
     | '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId'
     | '/professor/alunos/$alunoId/ficha/$diaId'
+    | '/professor/alunos/$alunoId/historico/$treinoId'
     | '/professor/alunos/$alunoId/progressao/$exercicioId'
     | '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId/comparar'
+    | '/professor/alunos/$alunoId/historico/$treinoId/$diaId'
   id:
     | '__root__'
     | '/'
@@ -550,10 +597,12 @@ export interface FileRouteTypes {
     | '/professor_/cadastrar-aluno'
     | '/admin_/convite/$conviteId'
     | '/aluno_/ficha/$diaId'
+    | '/aluno_/historico_/$treinoId'
     | '/aluno_/perfil_/avaliacoes'
     | '/aluno_/perfil_/editar'
     | '/aluno_/progressao_/$exercicioId'
     | '/professor_/alunos/$alunoId'
+    | '/aluno_/historico_/$treinoId_/$diaId'
     | '/aluno_/perfil_/avaliacoes_/$avaliacaoId'
     | '/aluno_/perfil_/avaliacoes_/digitar'
     | '/professor_/alunos/$alunoId_/alterar-agendado'
@@ -567,8 +616,10 @@ export interface FileRouteTypes {
     | '/aluno_/perfil_/avaliacoes_/$avaliacaoId_/comparar'
     | '/professor_/alunos/$alunoId_/avaliacoes_/$avaliacaoId'
     | '/professor_/alunos/$alunoId_/ficha/$diaId'
+    | '/professor_/alunos/$alunoId_/historico_/$treinoId'
     | '/professor_/alunos/$alunoId_/progressao_/$exercicioId'
     | '/professor_/alunos/$alunoId_/avaliacoes_/$avaliacaoId_/comparar'
+    | '/professor_/alunos/$alunoId_/historico_/$treinoId_/$diaId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -597,10 +648,12 @@ export interface RootRouteChildren {
   ProfessorCadastrarAlunoRoute: typeof ProfessorCadastrarAlunoRoute
   AdminConviteConviteIdRoute: typeof AdminConviteConviteIdRoute
   AlunoFichaDiaIdRoute: typeof AlunoFichaDiaIdRoute
+  AlunoHistoricoTreinoIdRoute: typeof AlunoHistoricoTreinoIdRoute
   AlunoPerfilAvaliacoesRoute: typeof AlunoPerfilAvaliacoesRoute
   AlunoPerfilEditarRoute: typeof AlunoPerfilEditarRoute
   AlunoProgressaoExercicioIdRoute: typeof AlunoProgressaoExercicioIdRoute
   ProfessorAlunosAlunoIdRoute: typeof ProfessorAlunosAlunoIdRoute
+  AlunoHistoricoTreinoIdDiaIdRoute: typeof AlunoHistoricoTreinoIdDiaIdRoute
   AlunoPerfilAvaliacoesAvaliacaoIdRoute: typeof AlunoPerfilAvaliacoesAvaliacaoIdRoute
   AlunoPerfilAvaliacoesDigitarRoute: typeof AlunoPerfilAvaliacoesDigitarRoute
   ProfessorAlunosAlunoIdAlterarAgendadoRoute: typeof ProfessorAlunosAlunoIdAlterarAgendadoRoute
@@ -614,8 +667,10 @@ export interface RootRouteChildren {
   AlunoPerfilAvaliacoesAvaliacaoIdCompararRoute: typeof AlunoPerfilAvaliacoesAvaliacaoIdCompararRoute
   ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdRoute: typeof ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdRoute
   ProfessorAlunosAlunoIdFichaDiaIdRoute: typeof ProfessorAlunosAlunoIdFichaDiaIdRoute
+  ProfessorAlunosAlunoIdHistoricoTreinoIdRoute: typeof ProfessorAlunosAlunoIdHistoricoTreinoIdRoute
   ProfessorAlunosAlunoIdProgressaoExercicioIdRoute: typeof ProfessorAlunosAlunoIdProgressaoExercicioIdRoute
   ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRoute: typeof ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRoute
+  ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRoute: typeof ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -795,6 +850,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AlunoFichaDiaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/aluno_/historico_/$treinoId': {
+      id: '/aluno_/historico_/$treinoId'
+      path: '/aluno/historico/$treinoId'
+      fullPath: '/aluno/historico/$treinoId'
+      preLoaderRoute: typeof AlunoHistoricoTreinoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/aluno_/perfil_/avaliacoes': {
       id: '/aluno_/perfil_/avaliacoes'
       path: '/aluno/perfil/avaliacoes'
@@ -821,6 +883,13 @@ declare module '@tanstack/react-router' {
       path: '/professor/alunos/$alunoId'
       fullPath: '/professor/alunos/$alunoId'
       preLoaderRoute: typeof ProfessorAlunosAlunoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aluno_/historico_/$treinoId_/$diaId': {
+      id: '/aluno_/historico_/$treinoId_/$diaId'
+      path: '/aluno/historico/$treinoId/$diaId'
+      fullPath: '/aluno/historico/$treinoId/$diaId'
+      preLoaderRoute: typeof AlunoHistoricoTreinoIdDiaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/aluno_/perfil_/avaliacoes_/$avaliacaoId': {
@@ -914,6 +983,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfessorAlunosAlunoIdFichaDiaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/professor_/alunos/$alunoId_/historico_/$treinoId': {
+      id: '/professor_/alunos/$alunoId_/historico_/$treinoId'
+      path: '/professor/alunos/$alunoId/historico/$treinoId'
+      fullPath: '/professor/alunos/$alunoId/historico/$treinoId'
+      preLoaderRoute: typeof ProfessorAlunosAlunoIdHistoricoTreinoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/professor_/alunos/$alunoId_/progressao_/$exercicioId': {
       id: '/professor_/alunos/$alunoId_/progressao_/$exercicioId'
       path: '/professor/alunos/$alunoId/progressao/$exercicioId'
@@ -926,6 +1002,13 @@ declare module '@tanstack/react-router' {
       path: '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId/comparar'
       fullPath: '/professor/alunos/$alunoId/avaliacoes/$avaliacaoId/comparar'
       preLoaderRoute: typeof ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/professor_/alunos/$alunoId_/historico_/$treinoId_/$diaId': {
+      id: '/professor_/alunos/$alunoId_/historico_/$treinoId_/$diaId'
+      path: '/professor/alunos/$alunoId/historico/$treinoId/$diaId'
+      fullPath: '/professor/alunos/$alunoId/historico/$treinoId/$diaId'
+      preLoaderRoute: typeof ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -957,10 +1040,12 @@ const rootRouteChildren: RootRouteChildren = {
   ProfessorCadastrarAlunoRoute: ProfessorCadastrarAlunoRoute,
   AdminConviteConviteIdRoute: AdminConviteConviteIdRoute,
   AlunoFichaDiaIdRoute: AlunoFichaDiaIdRoute,
+  AlunoHistoricoTreinoIdRoute: AlunoHistoricoTreinoIdRoute,
   AlunoPerfilAvaliacoesRoute: AlunoPerfilAvaliacoesRoute,
   AlunoPerfilEditarRoute: AlunoPerfilEditarRoute,
   AlunoProgressaoExercicioIdRoute: AlunoProgressaoExercicioIdRoute,
   ProfessorAlunosAlunoIdRoute: ProfessorAlunosAlunoIdRoute,
+  AlunoHistoricoTreinoIdDiaIdRoute: AlunoHistoricoTreinoIdDiaIdRoute,
   AlunoPerfilAvaliacoesAvaliacaoIdRoute: AlunoPerfilAvaliacoesAvaliacaoIdRoute,
   AlunoPerfilAvaliacoesDigitarRoute: AlunoPerfilAvaliacoesDigitarRoute,
   ProfessorAlunosAlunoIdAlterarAgendadoRoute:
@@ -979,10 +1064,14 @@ const rootRouteChildren: RootRouteChildren = {
   ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdRoute:
     ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdRoute,
   ProfessorAlunosAlunoIdFichaDiaIdRoute: ProfessorAlunosAlunoIdFichaDiaIdRoute,
+  ProfessorAlunosAlunoIdHistoricoTreinoIdRoute:
+    ProfessorAlunosAlunoIdHistoricoTreinoIdRoute,
   ProfessorAlunosAlunoIdProgressaoExercicioIdRoute:
     ProfessorAlunosAlunoIdProgressaoExercicioIdRoute,
   ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRoute:
     ProfessorAlunosAlunoIdAvaliacoesAvaliacaoIdCompararRoute,
+  ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRoute:
+    ProfessorAlunosAlunoIdHistoricoTreinoIdDiaIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

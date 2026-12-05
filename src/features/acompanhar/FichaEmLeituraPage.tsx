@@ -1,8 +1,8 @@
 import { useRouter } from "@tanstack/react-router";
-import { textoDaCarga, textoDaSerie } from "@/features/aluno/logica";
 import { diaEMes } from "@/features/alunos/listaDeAlunos";
 import { BackButton, Tela } from "@/ui";
 import type { FichaEmLeitura } from "./dados";
+import { CargaAtualEmLeitura, ExercicioEmLeitura } from "./ExercicioEmLeitura";
 import { detalheDaFicha, situacaoDoTreino } from "./logica";
 
 /**
@@ -49,43 +49,12 @@ export function FichaEmLeituraPage({
 
       <ol className="flex flex-col gap-12">
         {ficha.exercicios.map((e, i) => (
-          <li
+          <ExercicioEmLeitura
             key={`${e.exercicioId}-${i}`}
-            className="flex flex-col gap-12 rounded-card bg-bg-surface p-20"
-          >
-            <div className="flex items-start gap-12">
-              <span className="text-number-md text-text-secondary">{i + 1}</span>
-              <div className="flex min-w-0 flex-1 flex-col gap-4">
-                <p className="text-title-sm break-words text-text-primary">{e.nome}</p>
-                <p className="text-body text-text-secondary">
-                  {textoDaSerie(e.series, e.reps, e.medida)}
-                  {e.descanso > 0 && ` · Descanso ${e.descanso} s`}
-                </p>
-              </div>
-            </div>
-            {e.observacao && (
-              <div className="flex flex-col gap-4">
-                <p className="text-overline text-text-secondary">Observação</p>
-                <p className="text-body text-text-primary">{e.observacao}</p>
-              </div>
-            )}
-            {e.modoDeCarga !== "none" && (
-              <div className="flex flex-col gap-4">
-                <p className="text-overline text-text-secondary">Carga</p>
-                <p className="flex items-end gap-4">
-                  <span className="text-number-md text-text-primary">
-                    {e.carga ? textoDaCarga(e.carga.kg) : "—"}
-                  </span>
-                  {e.carga && <span className="text-caption text-text-secondary">kg</span>}
-                </p>
-                {e.carga && (
-                  <p className="text-caption text-text-secondary">
-                    Atualizada em {diaEMes(e.carga.dia)}
-                  </p>
-                )}
-              </div>
-            )}
-          </li>
+            indice={i + 1}
+            exercicio={e}
+            carga={e.modoDeCarga !== "none" && <CargaAtualEmLeitura carga={e.carga} />}
+          />
         ))}
       </ol>
     </Tela>

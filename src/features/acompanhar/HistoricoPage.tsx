@@ -3,10 +3,11 @@ import { EmptyState, Tela } from "@/ui";
 import { Cabecalho } from "./Cabecalho";
 import type { AlunoAcompanhado, TreinoAnterior } from "./dados";
 import { fichasDoTreino, periodoDoTreino } from "./logica";
+import { CartaoDoHistorico } from "./HistoricoDoTreino";
 
 /**
- * Histórico de treinos do aluno (Figma "Histórico · 1 Lista"; regra 68): os treinos encerrados,
- * do mais novo para o mais antigo, com período, semanas e fichas. Lista simples, sem detalhe.
+ * Histórico de treinos do aluno (Figma "5 · 2 Lista"; regras 68 e 188): os treinos encerrados,
+ * do mais novo para o mais antigo, com período, semanas e fichas. O toque abre o treino.
  */
 export function HistoricoPage({
   aluno,
@@ -30,15 +31,19 @@ export function HistoricoPage({
           Quando um treino for substituído por outro, ele aparece aqui.
         </EmptyState>
       ) : (
-        <ul className="flex flex-col gap-8">
+        <ul className="flex flex-col gap-12" aria-label="Treinos anteriores">
           {treinos.map((t) => (
-            <li key={t.id} className="flex flex-col gap-4 rounded-tile bg-bg-surface p-16">
-              <p className="truncate text-body-strong text-text-primary">{t.nome}</p>
-              <p className="text-caption text-text-secondary">
-                {periodoDoTreino(t.inicio, t.fim, t.semanas)}
-              </p>
-              <p className="text-caption text-text-secondary">{fichasDoTreino(t.letras)}</p>
-            </li>
+            <CartaoDoHistorico
+              key={t.id}
+              titulo={t.nome}
+              linhas={[periodoDoTreino(t.inicio, t.fim, t.semanas), fichasDoTreino(t.letras)]}
+              aoAbrir={() =>
+                void navegar({
+                  to: "/professor/alunos/$alunoId/historico/$treinoId",
+                  params: { alunoId: aluno.id, treinoId: t.id },
+                })
+              }
+            />
           ))}
         </ul>
       )}

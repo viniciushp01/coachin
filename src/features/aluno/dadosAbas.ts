@@ -11,6 +11,7 @@ import {
   type PerfilDoAluno,
   type TreinoAnterior,
 } from "@/features/acompanhar/dados";
+import { fichaDoTreinoPassadoDe, treinoPassadoDe } from "@/features/acompanhar/dadosTreinoPassado";
 import { ErroApp } from "@/lib/erros";
 import { rpc } from "@/lib/rpc";
 import { sair } from "@/lib/sessao";
@@ -120,4 +121,14 @@ export async function lerPerfilDoAluno(): Promise<PerfilDaConta> {
 export async function excluirMinhaConta() {
   await rpc("delete_my_account");
   await sair();
+}
+
+// ---------------------------------------------------------------- Histórico detalhado (regra 188)
+
+export async function lerTreinoPassadoDoAluno(treinoId: string) {
+  return treinoPassadoDe(await alunoLogado(), treinoId);
+}
+
+export async function lerFichaDoTreinoPassadoDoAluno(treinoId: string, diaId: string) {
+  return fichaDoTreinoPassadoDe(await alunoLogado(), treinoId, diaId);
 }

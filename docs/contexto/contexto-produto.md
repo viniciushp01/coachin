@@ -58,7 +58,7 @@ Aplicativo de treinos de academia **gerenciado por um professor**. Três papéis
 5. **Treino concluído = a data de fim chegou.** Ele **segue ativo** até o professor ativar outro, com o aviso "Treino concluído" (a home orienta a falar com o professor para um treino novo, sem botão; regra 169). **O aluno não é obrigado a solicitar um novo treino: ele pode continuar treinando com o treino concluído** (26/10; ver regra 43).
 6. O professor pode **editar o treino ativo** sem criar outro: trocar exercícios, séries e reps, adicionar ou remover fichas. **O aluno vê sempre a versão atual** (regra 112).
 7. Ficha removida do treino ativo some da home e da rotação, mas as marcações antigas continuam no calendário com o nome dela. **As letras das outras fichas não mudam** (regra 111).
-8. Treinos passados ficam na aba **Histórico** da navegação inferior, nunca na home.
+8. Treinos passados ficam na aba **Histórico** da navegação inferior, nunca na home. **(03/12/2026: tocar em um treino passado abre as fichas e os exercícios em leitura, com a carga ao fim daquele treino, regra 188.)**
 
 ### Contagem e progresso
 9. O app **só conta treinos feitos** (ex.: "12"), sem meta de sessões. Faltar não muda nada.
@@ -344,6 +344,7 @@ Decidido pelo dono do produto em 30/11/2026. Figma: páginas "Aluno · Avaliaç�
 ### Agendar novo treino a qualquer momento (02/12/2026, #97)
 
 187. **O professor agenda um novo treino a qualquer momento do treino atual (02/12/2026, #97; altera as regras 77 e 118).** Com treino ativo e sem agendado, "Agendar novo treino" (regra 77) abre o fluxo de Criar treino com o título "Agendar novo treino" e o início no dia seguinte ao fim do ativo (ou amanhã, se concluído, regra 152 (2)); a data pode ir de hoje em diante (regra 3). **Se o início cair antes do dia seguinte ao fim do treino ativo (inclusive hoje), o app pede confirmação ao salvar**, comparando datas de calendário no fuso do aluno (regra 115): (1) início **depois de hoje**: folha **"Trocar o treino antes do fim?"** / "O treino atual de [nome] ainda vai até [dd/mm]. O novo começa em [dd/mm] e substitui o atual nessa data." / **"Agendar mesmo assim"** (principal) e **"Voltar e mudar a data"** (contorno); (2) início **hoje**: folha **"Trocar o treino agora?"** / "O treino atual de [nome] vai para o Histórico agora e o novo já fica ativo." / **"Trocar agora"** (principal) e **"Voltar e mudar a data"**. "Voltar e mudar a data" não salva nada e volta à tela de Dados; fechar a folha também não salva (regra 160). **Início depois do fim, ou treino atual concluído, salva direto.** Vale também em **"Alterar treino agendado"** quando a nova data cai antes do fim do atual (regra 118). O botão final de Fichas diz **"Agendar treino"** com início futuro e "Salvar treino" com início hoje. Aluno com convite (sem convite, pendente, expirado ou recusado) também agenda (regras 122, 153 e 164); o aviso da regra 153 (2) continua só em Dados. Sem mudança de banco (`save_workout` e `cancel_scheduled_workout`). Figma: "Professor · Treino", seção 8 ("Agendar novo treino · 1, 2 e 3").
+188. **Histórico detalhado do treino passado (03/12/2026, #178; altera a regra 8 e as linhas "Histórico" das telas).** Aluno e professor abrem o treino, as fichas e os exercícios em leitura, com a carga ao fim daquele treino e o chip "Hoje: X kg" quando difere. (1) **Lista**: cada cartão de treino passado ganha seta e abre o treino (aluno: "Toque em um treino para ver as fichas"). (2) **Treino**: título com o nome; apoio "dd/mm – dd/mm · N semanas · N treinos feitos" (professor: o nome do aluno antes); um cartão por ficha ("Ficha A", "Grupos · N exercícios", "Feita N vezes") com seta. Sem menu inferior; voltar. (3) **Ficha (só leitura)**: letra, grupos e exercícios, "Nome do treino · período"; cada exercício com séries, repetições, descanso e observação (como a regra 69). (4) **Carga** (só exercícios com modo de carga sim ou opcional, regra 123): "CARGA AO FIM DO TREINO", o valor e "Registrada em dd/mm" = a **última edição** (regra 28) até o **fim do treino**, que é o último dia em que ele esteve ativo (a **véspera do início do treino seguinte**, regras 43, 110 e 187), no fuso do aluno (regra 115). Carga atual diferente: chip "Hoje: X kg". Sem registro até o fim: "Nenhuma carga registrada até o fim do treino". Sem editar nem marcar. O professor não vê carga de exercício que não enxerga (RLS). (5) Fichas e exercícios **como estavam no fim do treino** (treino passado não se edita; fichas removidas não aparecem). (6) **Exige conexão** (regra 116): "Sem conexão" como as outras telas do Histórico. Figma: "Aluno · Abas" seção 3b e "Professor · Acompanhar" seção 5. Sem mudança de banco.
 
 ## 4. Telas e comportamento (lado do aluno)
 
@@ -372,7 +373,7 @@ Decidido pelo dono do produto em 30/11/2026. Figma: páginas "Aluno · Avaliaç�
 - **Abas da navegação inferior** (proposta de design no Figma: página "Aluno · Abas"):
   - **Frequência**: calendário mês a mês (todos os meses), com o mesmo painel do dia e um resumo do mês só com a contagem de treinos (regra 45).
   - **Progressão**: lista dos exercícios com carga registrada (regra 44), cada um com a última carga e a data. Tocar abre o **detalhe do exercício**: carga atual e histórico de cargas em lista (sem gráfico no MVP). Tela vazia quando não há carga registrada.
-  - **Histórico**: **lista simples** (nome, período, fichas) dos treinos passados, sem detalhe ao tocar. Tela vazia quando não há treino anterior.
+  - **Histórico**: lista (nome, período, fichas) dos treinos passados; ~~sem detalhe ao tocar~~ **tocar abre o treino, as fichas e os exercícios em leitura, com a carga ao fim do treino (regra 188)**. Tela vazia quando não há treino anterior.
   - **Perfil (26/10)**, com 4 blocos:
     - **Meus dados**: nome, nascimento, **telefone (WhatsApp)**, altura, peso, restrições ou dores, com a data da última atualização e o botão **"Editar dados"**, que abre uma tela de edição (sem navegação inferior) com "Salvar alterações" e os erros de campo da regra 85 (**desenhados em "Editar dados com erros"**). Depois de salvar, volta ao Perfil com o aviso "Dados atualizados.". No futuro, é aqui que aparece o histórico de peso e de outros dados.
     - **Meu professor**: só o nome, sem chat.
@@ -399,7 +400,7 @@ Formato celular (390), sem menu inferior (regra 54). Um único botão laranja po
 - **Ficha (só leitura)**: título e chip "Feita em dd/mm", e os exercícios como na ficha do aluno, sem editar carga nem marcar.
 - **Progressão**: lista de exercícios com carga registrada e detalhe do exercício com carga atual e histórico (regra 63).
 - **Perfil (só leitura)**: dados do aluno com "atualizado em", **telefone (WhatsApp) e o link "Abrir WhatsApp"** (regras 71 e 108).
-- **Histórico do aluno**: lista simples dos treinos anteriores.
+- **Histórico do aluno**: lista dos treinos anteriores; tocar abre o treino, as fichas e os exercícios em leitura, com a carga ao fim do treino (regra 188).
 - ~~**Solicitação**: selo na lista, aviso e botão "Criar treino" na tela do aluno (regras 62 e 70).~~ Retirada (regra 169).
 
 ### 4C · Montagem e edição de treino
@@ -447,7 +448,7 @@ Formato celular (390), sem menu inferior (regra 54). Um único botão laranja po
 - Início: calendário da semana, semana do treino (3 de 8) e fichas
 - Navegação inferior (Início · Frequência · Progressão · Histórico · Perfil)
 - Marcar como feito (hoje ou dia passado)
-- Um treino ativo por vez; passados no Histórico (lista simples)
+- Um treino ativo por vez; passados no Histórico, com o detalhe do treino em leitura (regra 188)
 - Continuar treinando depois da data de fim, até o professor ativar outro treino
 - **Pop-up "Seu treino novo chegou" ao abrir o app quando um treino novo ficou ativo (sem push)**
 - Ficha: cards por exercício com observação, tempo de descanso (informativo) e carga fixa
@@ -486,7 +487,7 @@ Formato celular (390), sem menu inferior (regra 54). Um único botão laranja po
 - **Histórico de peso, medidas e outros dados do perfil do aluno** (a aba Perfil já existe no MVP e já guarda a data de cada edição; falta só mostrar o histórico)
 - Gráficos de evolução de carga, para o aluno e para o professor (a lista de histórico é MVP)
 - Técnicas avançadas (bi-set, drop set, cadência)
-- Histórico **detalhado** de treinos criados
+- ~~Histórico **detalhado** de treinos criados~~ (entrou no MVP em 03/12/2026, regra 188)
 - **Notificações push** (treino novo, perto do fim, lembrete de retorno); no MVP há só o pop-up ao abrir o app (regra 117)
 - **Modo offline completo** (abrir qualquer tela e pedir novo treino sem conexão; no MVP há só fila local e treino ativo guardado, regra 116) e envio da fila em segundo plano com o app fechado
 - Outras modalidades (funcional); cardio **registrado** pelo aluno (hoje só há a indicação na ficha, regra 126)
