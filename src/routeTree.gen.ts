@@ -31,6 +31,7 @@ import { Route as AlunoProgressaoRouteImport } from './routes/aluno_.progressao'
 import { Route as CTokenRouteImport } from './routes/c.$token'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as DevComponentesRouteImport } from './routes/dev.componentes'
+import { Route as ProfessorArquivadosRouteImport } from './routes/professor_.arquivados'
 import { Route as ProfessorCadastrarAlunoRouteImport } from './routes/professor_.cadastrar-aluno'
 import { Route as AdminConviteConviteIdRouteImport } from './routes/admin_.convite.$conviteId'
 import { Route as AlunoFichaDiaIdRouteImport } from './routes/aluno_.ficha.$diaId'
@@ -162,6 +163,11 @@ const ConviteTokenRoute = ConviteTokenRouteImport.update({
 const DevComponentesRoute = DevComponentesRouteImport.update({
   id: '/dev/componentes',
   path: '/dev/componentes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfessorArquivadosRoute = ProfessorArquivadosRouteImport.update({
+  id: '/professor_/arquivados',
+  path: '/professor/arquivados',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfessorCadastrarAlunoRoute = ProfessorCadastrarAlunoRouteImport.update({
@@ -314,6 +320,7 @@ export interface FileRoutesByFullPath {
   '/c/$token': typeof CTokenRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/dev/componentes': typeof DevComponentesRoute
+  '/professor/arquivados': typeof ProfessorArquivadosRoute
   '/professor/cadastrar-aluno': typeof ProfessorCadastrarAlunoRoute
   '/admin/convite/$conviteId': typeof AdminConviteConviteIdRoute
   '/aluno/ficha/$diaId': typeof AlunoFichaDiaIdRoute
@@ -360,6 +367,7 @@ export interface FileRoutesByTo {
   '/c/$token': typeof CTokenRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/dev/componentes': typeof DevComponentesRoute
+  '/professor/arquivados': typeof ProfessorArquivadosRoute
   '/professor/cadastrar-aluno': typeof ProfessorCadastrarAlunoRoute
   '/admin/convite/$conviteId': typeof AdminConviteConviteIdRoute
   '/aluno/ficha/$diaId': typeof AlunoFichaDiaIdRoute
@@ -407,6 +415,7 @@ export interface FileRoutesById {
   '/c/$token': typeof CTokenRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/dev/componentes': typeof DevComponentesRoute
+  '/professor_/arquivados': typeof ProfessorArquivadosRoute
   '/professor_/cadastrar-aluno': typeof ProfessorCadastrarAlunoRoute
   '/admin_/convite/$conviteId': typeof AdminConviteConviteIdRoute
   '/aluno_/ficha/$diaId': typeof AlunoFichaDiaIdRoute
@@ -455,6 +464,7 @@ export interface FileRouteTypes {
     | '/c/$token'
     | '/convite/$token'
     | '/dev/componentes'
+    | '/professor/arquivados'
     | '/professor/cadastrar-aluno'
     | '/admin/convite/$conviteId'
     | '/aluno/ficha/$diaId'
@@ -501,6 +511,7 @@ export interface FileRouteTypes {
     | '/c/$token'
     | '/convite/$token'
     | '/dev/componentes'
+    | '/professor/arquivados'
     | '/professor/cadastrar-aluno'
     | '/admin/convite/$conviteId'
     | '/aluno/ficha/$diaId'
@@ -547,6 +558,7 @@ export interface FileRouteTypes {
     | '/c/$token'
     | '/convite/$token'
     | '/dev/componentes'
+    | '/professor_/arquivados'
     | '/professor_/cadastrar-aluno'
     | '/admin_/convite/$conviteId'
     | '/aluno_/ficha/$diaId'
@@ -594,6 +606,7 @@ export interface RootRouteChildren {
   CTokenRoute: typeof CTokenRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
   DevComponentesRoute: typeof DevComponentesRoute
+  ProfessorArquivadosRoute: typeof ProfessorArquivadosRoute
   ProfessorCadastrarAlunoRoute: typeof ProfessorCadastrarAlunoRoute
   AdminConviteConviteIdRoute: typeof AdminConviteConviteIdRoute
   AlunoFichaDiaIdRoute: typeof AlunoFichaDiaIdRoute
@@ -772,6 +785,13 @@ declare module '@tanstack/react-router' {
       path: '/dev/componentes'
       fullPath: '/dev/componentes'
       preLoaderRoute: typeof DevComponentesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/professor_/arquivados': {
+      id: '/professor_/arquivados'
+      path: '/professor/arquivados'
+      fullPath: '/professor/arquivados'
+      preLoaderRoute: typeof ProfessorArquivadosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/professor_/cadastrar-aluno': {
@@ -954,6 +974,7 @@ const rootRouteChildren: RootRouteChildren = {
   CTokenRoute: CTokenRoute,
   ConviteTokenRoute: ConviteTokenRoute,
   DevComponentesRoute: DevComponentesRoute,
+  ProfessorArquivadosRoute: ProfessorArquivadosRoute,
   ProfessorCadastrarAlunoRoute: ProfessorCadastrarAlunoRoute,
   AdminConviteConviteIdRoute: AdminConviteConviteIdRoute,
   AlunoFichaDiaIdRoute: AlunoFichaDiaIdRoute,

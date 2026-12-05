@@ -91,6 +91,12 @@ export const MENSAGENS = {
   workout_not_found: "Não encontramos este treino.",
   workout_not_scheduled: "Este treino não está mais agendado.",
   student_not_found: "Não encontramos este aluno.",
+  // Arquivar, reativar e excluir aluno (regra 189). A tela troca "Este aluno" pelo nome.
+  student_not_active: "Só dá para arquivar aluno com o acesso ativo.",
+  student_already_active: "Este aluno já aceitou o convite. Use Arquivar aluno.",
+  student_has_other_teacher: "Aluno com outro professor. Não dá para reativar agora.",
+  student_already_listed: "Este aluno já está na sua lista, com outro cadastro.",
+  student_unavailable: "Esta conta não é mais de aluno. Não dá para reativar.",
 
   // Treino do aluno
   workout_not_current: "Este treino não está mais ativo.",

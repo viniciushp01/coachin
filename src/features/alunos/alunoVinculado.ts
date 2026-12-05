@@ -46,8 +46,19 @@ export type AlunoVinculado = {
   ultimaAvaliacao: string | null;
 };
 
+/** Aluno arquivado pelo professor (regra 189): sem acesso ao treino, só "Reativar aluno". */
+export type AlunoArquivado = {
+  id: string;
+  nome: string;
+  email: string | null;
+  /** Quando foi arquivado (data e hora). */
+  arquivadoEm: string | null;
+};
+
 export type TelaDoAluno =
-  { tela: "convite"; dados: AlunoComConvite } | { tela: "vinculado"; dados: AlunoVinculado };
+  | { tela: "convite"; dados: AlunoComConvite }
+  | { tela: "vinculado"; dados: AlunoVinculado }
+  | { tela: "arquivado"; dados: AlunoArquivado };
 
 /** O fuso do aluno; sem conta, não há perfil para ler. */
 export async function lerFuso(contaId: string | null) {
@@ -68,7 +79,8 @@ async function contarTreinosFeitos(treinoId: string) {
 
 /**
  * A tela de um aluno da Lista, escolhida pelo status do vínculo. Nula se o aluno não existe para
- * este professor (RLS), foi arquivado ou tem um convite que o professor não vê (regra 55).
+ * este professor (RLS, que esconde também o arquivado por troca de professor) ou tem um convite
+ * que o professor não vê (regra 55). Arquivado pelo professor: a tela de reativar (regra 189).
  */
 export async function lerTelaDoAluno(
   alunoId: string,
@@ -77,14 +89,25 @@ export async function lerTelaDoAluno(
   const resposta = await supabase
     .from("teacher_student_list")
     .select(
-      "student_id, user_id, name, link_status, list_status, current_workout_id, current_workout_name, current_start_date, current_end_date, current_concluded, scheduled_workout_id, scheduled_start_date",
+      "student_id, user_id, name, email, link_status, list_status, archived_at, current_workout_id, current_workout_name, current_start_date, current_end_date, current_concluded, scheduled_workout_id, scheduled_start_date",
     )
     .eq("student_id", alunoId)
-    .neq("link_status", "archived")
     .maybeSingle();
   if (resposta.error) throw erroDaResposta(resposta.error);
   const aluno = resposta.data;
   if (!aluno) return null;
+
+  if (aluno.link_status === "archived") {
+    return {
+      tela: "arquivado",
+      dados: {
+        id: alunoId,
+        nome: aluno.name ?? "",
+        email: aluno.email,
+        arquivadoEm: aluno.archived_at,
+      },
+    };
+  }
 
   const convite = aluno.link_status === "invited";
   if (convite) {

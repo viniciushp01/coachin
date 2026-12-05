@@ -76,6 +76,28 @@ describe("lerTelaDoAluno: a tela sai do status do vínculo", () => {
     await expect(lerTelaDoAluno("a1", AGORA)).resolves.toBeNull();
   });
 
+  it("arquivado pelo professor (regra 189): a tela de reativar, sem ler o treino", async () => {
+    responder({
+      ...vinculo,
+      name: "Marcos Lima",
+      email: "marcos@exemplo.com",
+      link_status: "archived",
+      list_status: "arquivado",
+      archived_at: "2026-11-28T15:00:00Z",
+      current_workout_id: null,
+    });
+    expect(await lerTelaDoAluno("a1", AGORA)).toEqual({
+      tela: "arquivado",
+      dados: {
+        id: "a1",
+        nome: "Marcos Lima",
+        email: "marcos@exemplo.com",
+        arquivadoEm: "2026-11-28T15:00:00Z",
+      },
+    });
+    expect(consultas.map((c) => c.tabela)).toEqual(["teacher_student_list"]);
+  });
+
   it("aluno com convite: a tela de convite", async () => {
     responder({ ...vinculo, link_status: "invited", list_status: "convite_pendente" });
     respostas.students = {

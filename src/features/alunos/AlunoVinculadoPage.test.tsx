@@ -205,7 +205,11 @@ describe("Atalhos de acompanhamento (regra 68; fatia 7a)", () => {
   it("o atalho de avaliações mostra a data do último exame, ou o convite a esperar", () => {
     const { rerender } = render(<AlunoVinculadoPage aluno={comTreino} />);
     expect(atalho(/^Avaliações físicas/)).toHaveTextContent("Último exame em 14/09");
-    rerender(<AlunoVinculadoPage aluno={{ ...comTreino, ultimaAvaliacao: null }} />);
+    rerender(
+      <ToastProvider>
+        <AlunoVinculadoPage aluno={{ ...comTreino, ultimaAvaliacao: null }} />
+      </ToastProvider>,
+    );
     expect(atalho(/^Avaliações físicas/)).toHaveTextContent("Nenhum exame ainda");
   });
 

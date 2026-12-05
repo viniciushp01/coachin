@@ -30,6 +30,7 @@ import {
 } from "./conviteDoAluno";
 import { AvisoDoAgendado } from "./AvisoDoAgendado";
 import { DESTINOS } from "./destinosDoTreino";
+import { MenuDoAluno } from "./MenuDoAluno";
 import { ConviteGerado, type LinkDoConvite } from "./ConviteGerado";
 import { textoDaEspera, useEnvioPorEmail } from "./envioPorEmail";
 
@@ -168,6 +169,9 @@ function ComConvite({
       nome={aluno.nome}
       chip={CHIP_DO_ESTADO[estado]}
       aoVoltar={voltar}
+      menu={
+        papel === "aluno" && <MenuExcluir alunoId={aluno.id} nome={aluno.nome} treino={treino} />
+      }
       botao={{
         texto: estado === "pendente" ? textoDaEspera(restante, conteudo.botao) : conteudo.botao,
         aoTocar: () => void reemitir(),
@@ -225,6 +229,7 @@ function SemConvite({ aluno, treino }: Omit<AlunoComConvite, "convite">) {
       nome={aluno.nome}
       chip={CHIP_SEM_CONVITE}
       aoVoltar={() => void navegar({ to: "/professor" })}
+      menu={<MenuExcluir alunoId={aluno.id} nome={aluno.nome} treino={treino} />}
       botao={{ texto: "Enviar convite", aoTocar: () => void enviar(), desabilitado: enviando }}
     >
       <p className="text-body text-text-secondary">{aluno.email ?? "Sem e-mail no cadastro"}</p>
@@ -278,19 +283,38 @@ const TEXTO_DA_ACAO = {
   agendar: "Agendar novo treino",
 } as const;
 
+/** "Excluir aluno" no "⋯" de quem ainda não aceitou o convite (regra 189). */
+function MenuExcluir({
+  alunoId,
+  nome,
+  treino,
+}: {
+  alunoId: string;
+  nome: string;
+  treino: AlunoComConvite["treino"];
+}) {
+  const comTreino = Boolean(treino && (treino.cartao || treino.agendado));
+  return <MenuDoAluno alunoId={alunoId} nome={nome} acao="excluir" comTreino={comTreino} />;
+}
+
 type CabecalhoProps = {
   nome: string;
   chip: { tom: TomChip; texto: string };
   aoVoltar: () => void;
+  /** O "⋯" à direita do voltar (regra 189); o convite de professor não tem. */
+  menu?: ReactNode;
   botao: { texto: string; aoTocar: () => void; desabilitado: boolean };
   children: ReactNode;
 };
 
 /** Nome, chip, conteúdo e o botão principal no rodapé (Figma "Convite do aluno"). */
-function Cabecalho({ nome, chip, aoVoltar, botao, children }: CabecalhoProps) {
+function Cabecalho({ nome, chip, aoVoltar, menu, botao, children }: CabecalhoProps) {
   return (
     <Tela barra="um">
-      <BackButton onClick={aoVoltar} />
+      <div className="flex items-center justify-between">
+        <BackButton onClick={aoVoltar} />
+        {menu}
+      </div>
       <div className="flex flex-col items-start gap-8">
         <h1 className="w-full truncate text-title-screen">{nome}</h1>
         <Chip tom={chip.tom}>{chip.texto}</Chip>

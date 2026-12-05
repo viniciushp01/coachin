@@ -10,13 +10,14 @@ import { exigirDestino } from "@/lib/sessao";
 export const Route = createFileRoute("/professor")({
   beforeLoad: ({ context }) => exigirDestino(context.queryClient, "/professor"),
   loader: async () => {
-    const [linhas, professorId] = await Promise.all([lerAlunos(), contaAtual()]);
+    const [alunos, professorId] = await Promise.all([lerAlunos(), contaAtual()]);
     // Rascunho vencido ou de quem deixou de ser aluno deste professor não fica no aparelho (regra 162).
-    if (professorId) limparRascunhos(professorId, (id) => linhas.some((l) => l.id === id));
-    return linhas;
+    if (professorId) limparRascunhos(professorId, (id) => alunos.linhas.some((l) => l.id === id));
+    return alunos;
   },
   staleTime: 0,
   component: function Lista() {
-    return <ListaDeAlunosPage linhas={Route.useLoaderData()} />;
+    const { linhas, arquivados } = Route.useLoaderData();
+    return <ListaDeAlunosPage linhas={linhas} arquivados={arquivados.length} />;
   },
 });
